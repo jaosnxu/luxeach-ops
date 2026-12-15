@@ -456,20 +456,79 @@
     `;
   }
 
-  /* ======================== VIEW 4: SOCIAL MEDIA & WEBSITE ======================== */
+  /* ======================== VIEW 4: SOCIAL MEDIA TEAM, CALENDAR & WEBSITE ======================== */
   function renderMediaView() {
     const M = S.ledger.mediaCenter;
     const W = M.websiteStatus;
     const optMedia = (S.ledger.selfEvolution.optimizations || [])[1];
 
+    const team = M.team || [
+      { seat: "第 1 席 · 选题与排期官", owner: "阿万 · 策划席", status: "在岗运行中", statusCls: "green", duty: "紧盯北极星，每周自动排妥四平台发帖日历（70% 物理实验与晴空大片 / 20% 日常 / 10% 产品零价签）。", todayOutput: "已排妥本周 7 天冷启动内容日历" },
+      { seat: "第 2 席 · 视觉与短视频工厂", owner: "LibTV + 4 固定数字人", status: "4 组待审", statusCls: "amber", duty: "锁死阿凯/林夏/阿丹/0°实验室四位面孔与 V3.0 包装节点，批量生产静图、竖屏实验短片与达人二创切片。", todayOutput: "4 组新视觉已送入「任务中心」等你点 1用/2留/3删", jumpNav: "tasks" },
+      { seat: "第 3 席 · 矩阵分发与公关互动", owner: "荣耀真机 + OpenClaw", status: "3 平台已上线", statusCls: "green", duty: "按时分发 IG / X / 小红书 / TikTok，24 小时盯评论区问尺码客人与 pr@luxeach.com 私信并引流至四店。", todayOutput: "IG 6贴+5精选圆圈、X 与小红书全线装修验真" },
+      { seat: "第 4 席 · 自媒体数据优化师", owner: "auto_evolve 自动复盘", status: "自动闭环中", statusCls: "cyan", duty: "每周对比四平台完播率、收藏率与进店点击数，自动淘汰低点击选题、下周加倍复制高转化画面。", todayOutput: "锁定首周 0° Lab 实验短片占 70% 立溢价" }
+    ];
+
+    const calendar = M.weeklyCalendar || [
+      { day: "周一", platform: "Instagram @luxeach.official", title: "首发 6 张 4:5 开号大片 + 5 个纯冰川青精选圆圈 + 官网链", owner: "矩阵分发席", status: "已发布验真", cls: "green" },
+      { day: "周二", platform: "X @luxeachofficial & 小红书", title: "全平台冰川青官方头像、蓝天横幅与英文北极星简介上线", owner: "矩阵分发席", status: "已发布验真", cls: "green" },
+      { day: "周三", platform: "TikTok 全球 / 新马号", title: "9:16 竖屏「0° Lab 2秒滴水瞬吸 + 透气蒸汽」置顶实验短片", owner: "视觉工厂席", status: "待你审片", cls: "amber", triageKey: "vis:VIS-03" },
+      { day: "周四", platform: "IG & TikTok 马来西亚站", title: "LE-03 阿丹清晨水泥跑道 30-Socks 200N 低机位抓拍大片", owner: "视觉工厂席", status: "待你审片", cls: "amber", triageKey: "vis:VIS-02" },
+      { day: "周五", platform: "小红书 LUX EACH", title: "冰川青 5 件循环包装开箱实拍（主打新马华人送男友体面礼袋）", owner: "选题策划席", status: "排期就绪", cls: "gray" },
+      { day: "周六", platform: "luxeach.com & IG Reels", title: "官网首屏纯蓝天 5 秒微风循环大片升级备选", owner: "视觉工厂席", status: "待你审片", cls: "amber", triageKey: "vis:VIS-01" },
+      { day: "周日", platform: "全平台 4 号自动复盘", title: "汇总本周完播率、评论高频问题与进店点击数，自动生成下周选题", owner: "数据优化席", status: "自动闭环", cls: "cyan" }
+    ];
+
     return `
       <div class="stage-pad">
         <div class="view-head">
           <div>
-            <h1 class="view-title">自媒体与官网内容中心</h1>
-            <div class="view-sub">统筹 luxeach.com 品牌门面官网、四大官方社媒阵地、4 位锁脸数字人与导流数据</div>
+            <h1 class="view-title">自媒体运营团队与官网内容中心</h1>
+            <div class="view-sub">4 席人机自媒体运营团队（选题 → 生图审片 → 4平台分发互动 → 数据自我优化闭环）+ 官网门面状态</div>
           </div>
           <a class="btn btn-primary" href="https://luxeach.com" target="_blank" rel="noopener">查看正式官网 luxeach.com</a>
+        </div>
+
+        <div class="sec-h" style="margin-top:4px;">
+          <span>自媒体运营团队（4 席人机专岗 · 零雇人 24h 自运转）</span>
+          <span class="mono" style="font-size:11.5px;color:var(--ink-3);">闭环：选题排期 → 生图送审 → 矩阵分发 → 数据反哺</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:14px;">
+          ${team.map((m) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:8px;">
+                <strong style="font-size:14px;">${esc(m.seat)}</strong>
+                <span class="pill pill-${m.statusCls}"><span class="dot dot-${m.statusCls}"></span>${esc(m.status)}</span>
+              </div>
+              <div class="mono" style="font-size:11.5px;color:var(--cyan-dark);font-weight:600;margin-bottom:6px;">值守工位：${esc(m.owner)}</div>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:6px;">${esc(m.duty)}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;">
+                <span style="color:var(--ink);"><strong>今日实绩：</strong>${esc(m.todayOutput)}</span>
+                ${m.jumpNav ? `<button class="btn btn-sm" data-goto="${esc(m.jumpNav)}">去审片</button>` : ""}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="sec-h"><span>本周四平台发帖日历与排期队列（周一至周日闭环）</span></div>
+        <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;">
+          <div class="clean-table-wrap">
+            <table class="clean-table">
+              <thead><tr><th>时间</th><th>发布阵地</th><th>内容选题与素材</th><th>负责席位</th><th>当前状态</th><th>动作</th></tr></thead>
+              <tbody>
+                ${calendar.map((c) => `
+                  <tr>
+                    <td class="mono" style="font-weight:600;">${esc(c.day)}</td>
+                    <td style="font-weight:600;">${esc(c.platform)}</td>
+                    <td>${esc(c.title)}</td>
+                    <td style="font-size:12px;color:var(--ink-2);">${esc(c.owner)}</td>
+                    <td><span class="pill pill-${c.cls}">${esc(c.status)}</span></td>
+                    <td>${c.triageKey ? `<button class="btn btn-sm" data-open-triage="${esc(c.triageKey)}">立即审片</button>` : `<span style="font-size:12px;color:var(--ink-3);">—</span>`}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         ${optMedia ? `
@@ -935,6 +994,14 @@
       if (selRow) {
         S.selectedTriageKey = selRow.dataset.selectTriage;
         renderAll();
+        return;
+      }
+
+      const openTri = ev.target.closest("[data-open-triage]");
+      if (openTri) {
+        S.triageFilter = "pending";
+        S.selectedTriageKey = openTri.dataset.openTriage;
+        switchNav("tasks");
         return;
       }
 
