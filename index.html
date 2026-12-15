@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>LUX EACH° 运营总台 · 北极星与左侧导航</title>
+  <title>LUX EACH° 运营总台 V3 · 北极星与自我进化指挥台</title>
   <link rel="icon" type="image/png" href="assets/avatar.png" />
   <link rel="stylesheet" href="css/ops.css" />
 </head>
@@ -13,100 +13,141 @@
   <!-- 外网手机/异地访问仅 1 个极简口令框（本机电脑打开自动免密直进） -->
   <section id="auth-gate">
     <div class="auth-box">
-      <div><span class="wordmark" style="font-size:19px;">LUX EACH<span class="deg">°</span></span></div>
-      <div style="font-size:13.5px;color:var(--ink-2);margin-top:8px;">全公司自我进化运营总台</div>
+      <div><span class="wordmark" style="font-size:18px;">LUX EACH<span class="deg">°</span></span></div>
+      <div style="font-size:13px;color:var(--ink-2);margin-top:6px;">全公司自我进化运营指挥台</div>
       <form id="auth-form">
         <input id="auth-pass" type="password" class="auth-input" placeholder="输入老板口令解锁云端账本" autocomplete="current-password" required />
         <div id="auth-err" class="auth-err">口令不对，请重新输入</div>
-        <button id="auth-btn" type="submit" class="btn btn-dark" style="width:100%;padding:12px;">进入运营总台</button>
+        <button id="auth-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">解锁进入</button>
       </form>
     </div>
   </section>
 
-  <!-- 主系统：左侧固定导航栏 + 右侧置顶北极星与清爽内容区 -->
+  <!-- 主系统 V3.0：Linear 极简左侧导航 + 瑞士细线超薄北极星顶条 + 双栏极速批阅 -->
   <div id="app-shell">
-
     <div class="sb-backdrop" id="sb-backdrop"></div>
 
-    <!-- 左侧导航栏目 -->
-    <aside class="left-sidebar">
-      <div class="sb-brand">
-        <span class="wordmark" style="font-size:15px;">LUX EACH<span class="deg">°</span></span>
-        <div class="sb-sub">全公司自我进化运营总台</div>
+    <!-- 左侧固定导航栏（带线条图标 + 全盘秒搜） -->
+    <aside class="sidebar">
+      <div class="sb-top">
+        <span class="wordmark" style="font-size:14.5px;">LUX EACH<span class="deg">°</span></span>
+        <div class="sb-caption">自我进化运营总台 · V3</div>
       </div>
 
-      <div class="sb-group-label">拍板与交账</div>
-      <nav class="sb-nav">
-        <button class="sb-item active" data-nav="tasks">
-          <span>任务中心（待我确认）</span>
-          <span class="sb-badge red" id="nav-cnt-tasks">0</span>
+      <div class="sb-search-wrap">
+        <svg class="sb-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="global-search" class="sb-search" type="search" placeholder="秒搜刀模/商标/任务..." autocomplete="off" />
+        <span class="sb-kbd">⌘K</span>
+        <div id="search-popover" class="search-popover"></div>
+      </div>
+
+      <div class="sb-sec">拍板与交账</div>
+      <nav class="sb-list">
+        <button class="sb-btn active" data-nav="tasks">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>任务中心</span>
+          </span>
+          <span class="sb-pill alert" id="nav-cnt-tasks">0</span>
         </button>
-        <button class="sb-item" data-nav="reports">
-          <span>汇报中心（完成简报）</span>
-          <span class="sb-badge" id="nav-cnt-reports">0</span>
+        <button class="sb-btn" data-nav="reports">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            <span>汇报中心</span>
+          </span>
+          <span class="sb-pill" id="nav-cnt-reports">0</span>
         </button>
       </nav>
 
-      <div class="sb-group-label">资产与业务运营</div>
-      <nav class="sb-nav">
-        <button class="sb-item" data-nav="docs">
-          <span>资料与云盘中心</span>
-          <span class="sb-badge" id="nav-cnt-docs">5柜</span>
+      <div class="sb-sec">资料与业务增长</div>
+      <nav class="sb-list">
+        <button class="sb-btn" data-nav="docs">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>资料与云盘中心</span>
+          </span>
+          <span class="sb-pill">5柜</span>
         </button>
-        <button class="sb-item" data-nav="media">
-          <span>自媒体与官网中心</span>
-          <span class="sb-badge" id="nav-cnt-media">官网+4号</span>
+        <button class="sb-btn" data-nav="media">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/><path d="M8 21h8"/></svg>
+            <span>自媒体与官网</span>
+          </span>
+          <span class="sb-pill">4号</span>
         </button>
-        <button class="sb-item" data-nav="ops">
-          <span>门店与达人运营</span>
-          <span class="sb-badge" id="nav-cnt-ops">4店</span>
+        <button class="sb-btn" data-nav="ops">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l2-5h14l2 5"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>
+            <span>门店与达人运营</span>
+          </span>
+          <span class="sb-pill">4店</span>
         </button>
-        <button class="sb-item" data-nav="analytics">
-          <span>数据分析与自我进化</span>
-          <span class="sb-badge green" id="nav-cnt-evolve">6/6绿</span>
+        <button class="sb-btn" data-nav="analytics">
+          <span class="sb-btn-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16"/><path d="M7 15v-4M12 15V7M17 15v-7"/></svg>
+            <span>数据分析与进化</span>
+          </span>
+          <span class="sb-pill ok" id="nav-cnt-evolve">6/6</span>
         </button>
       </nav>
 
-      <div class="sb-footer">
-        <div class="sb-evolve-line">
-          <span class="sb-dot"></span>
+      <div class="sb-foot">
+        <div class="sb-status">
+          <span class="dot dot-green"></span>
           <span id="sb-guard-label">自我闭环 6/6 全绿</span>
         </div>
-        <div class="sb-sync-line" id="sb-sync-label">本机 + 云端账本实时同步</div>
-        <div class="sb-btn-row">
+        <div class="sb-sync" id="sb-sync-label">本机 + 云端账本已同步</div>
+        <div class="sb-foot-actions">
           <button id="btn-self-evolve" class="btn btn-sm">自检更新</button>
           <button id="btn-export-csv" class="btn btn-sm">导 Excel</button>
         </div>
       </div>
     </aside>
 
-    <!-- 右侧主工作区 -->
-    <div class="right-workspace">
+    <!-- 右侧主画布 -->
+    <div class="workspace">
 
-      <!-- 手机端顶部呼出左侧导航抽屉栏 -->
-      <div class="mob-topbar">
-        <button id="btn-open-sb" class="btn btn-sm btn-dark">导航栏目</button>
-        <span class="wordmark" style="font-size:13.5px;">LUX EACH<span class="deg">°</span></span>
-        <span class="tag tag-red" id="mob-wait-tag">9待批</span>
+      <!-- 手机顶部极简栏 -->
+      <div class="mob-bar">
+        <button id="btn-open-sb" class="btn btn-sm">导航</button>
+        <span class="wordmark" style="font-size:13px;">LUX EACH<span class="deg">°</span></span>
+        <span class="pill pill-red" id="mob-wait-tag">9待批</span>
       </div>
 
-      <!-- 永远置顶焊死：唯一北极星目标紧凑横梁 -->
-      <header class="north-star-pinned">
-        <div class="ns-flex">
-          <div class="ns-left-box">
-            <span class="ns-eyebrow">全公司唯一北极星目标（所有任务只围着它转）</span>
-            <div class="ns-title-line" id="ns-headline">35°C 里的 0° 存在感（FEEL 0° IN 35°C）</div>
-            <div class="ns-sub-line" id="ns-sub">立住新马高溢价热带体感科技贴身品牌，绝不做低价白牌 ｜ 90天硬仗：日销 100 单 · 净利率 ≥ 20%</div>
-          </div>
-          <div class="ns-pills-row" id="ns-metrics"></div>
+      <!-- 超薄瑞士细线北极星目标顶条（54px · 永不压屏） -->
+      <header class="north-star-slim">
+        <div class="ns-lead">
+          <span class="ns-label-chip">北极星目标</span>
+          <span class="ns-slogan" id="ns-headline">35°C 里的 0° 存在感</span>
+          <span class="ns-slogan-sub" id="ns-sub">新马高溢价热带体感科技品牌 · 90天冲日销100单</span>
         </div>
+        <div class="ns-meters" id="ns-metrics"></div>
       </header>
 
-      <!-- 当前导航栏目主画布（零手工填表框） -->
-      <main class="stage-wrap" id="center-stage"></main>
+      <!-- 当前板块画布 -->
+      <main id="center-stage"></main>
 
     </div>
 
+    <!-- 手机底部 4 格大拇指栏（单手一键切核心高频中心） -->
+    <nav class="mob-bottom-nav" id="mob-bottom-nav">
+      <button class="mb-btn active" data-nav="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>任务待批</span>
+      </button>
+      <button class="mb-btn" data-nav="reports">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        <span>汇报</span>
+      </button>
+      <button class="mb-btn" data-nav="docs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>云盘资料</span>
+      </button>
+      <button class="mb-btn" data-nav="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M7 15v-4M12 15V7M17 15v-7"/></svg>
+        <span>数据进化</span>
+      </button>
+    </nav>
   </div>
 
   <div id="toast" class="toast"></div>

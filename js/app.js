@@ -7,7 +7,9 @@
     dekB64: "",
     cloudCfg: null,
     isLocalMac: false,
-    activeNav: "tasks"
+    activeNav: "tasks",
+    triageFilter: "pending", // "pending" | "done"
+    selectedTriageKey: null  // "task:TSK-01" | "vis:VIS-01"
   };
 
   const SESSION_KEY = "luxeach_v2_dek";
@@ -150,25 +152,65 @@
     el.textContent = msg;
     el.style.display = "block";
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    toast._t = setTimeout(() => { el.style.display = "none"; }, 2400);
   }
 
-  async function saveDecision(reportTitle, reportSummary) {
+  /* ======================== UNIFIED TRIAGE QUEUE (TASKS + VISUALS) ======================== */
+  function buildTriageItems(filterMode) {
+    const L = S.ledger;
+    const list = [];
+    L.tasksCenter.tasks.forEach((t) => {
+      const isPending = t.status === "wait_confirm";
+      if ((filterMode === "pending" && isPending) || (filterMode === "done" && !isPending)) {
+        list.push({
+          key: "task:" + t.id,
+          kind: "task",
+          id: t.id,
+          urgency: t.urgency,
+          category: t.category,
+          title: t.title,
+          metaRight: t.budgetCny > 0 ? "¥" + t.budgetCny.toLocaleString() : "零费用",
+          raw: t
+        });
+      }
+    });
+    L.tasksCenter.visualReviews.forEach((v) => {
+      const isPending = v.decision === 0;
+      if ((filterMode === "pending" && isPending) || (filterMode === "done" && !isPending)) {
+        list.push({
+          key: "vis:" + v.id,
+          kind: "vis",
+          id: v.id,
+          urgency: "cyan",
+          category: "新内容审片",
+          title: v.title,
+          metaRight: "1用/2留/3删",
+          raw: v
+        });
+      }
+    });
+    return list;
+  }
+
+  async function saveDecision(reportTitle, reportSummary, advanceKey) {
     const ts = nowStr();
     S.ledger.meta.updatedAt = ts;
     S.ledger.tasksCenter.reports.unshift({
       id: "REP-" + Date.now().toString().slice(-4),
       time: ts,
       actor: "Jason（老板拍板）",
-      tag: "老板已确认",
+      tag: "已拍板",
       title: reportTitle,
       summary: reportSummary
     });
+
+    // Auto-advance triage selection to next pending item
+    const nextPending = buildTriageItems("pending");
+    S.selectedTriageKey = nextPending.length > 0 ? nextPending[0].key : null;
     renderAll();
 
     const syncLbl = document.getElementById("sb-sync-label");
-    if (syncLbl) syncLbl.textContent = "正在同步真账本...";
-
+    if (syncLbl) syncLbl.textContent = "同步真账本中...";
     if (S.isLocalMac) {
       try {
         await fetch("/api/local-ledger", {
@@ -179,414 +221,519 @@
       } catch (_) {}
     }
     const cloudOk = await pushCloudLedger();
-    if (syncLbl) {
-      syncLbl.textContent = (S.isLocalMac || cloudOk) ? "已同步真账本 · " + ts.slice(11) : "已加密保存 · " + ts.slice(11);
-    }
-    toast("已确认并记入汇报中心：" + reportTitle);
+    if (syncLbl) syncLbl.textContent = (S.isLocalMac || cloudOk) ? "已同步 · " + ts.slice(11) : "已保存 · " + ts.slice(11);
+    toast(reportTitle);
   }
 
-  /* ======================== RENDER HEADER, LEFT NAV BADGES & 6 VIEWS ======================== */
+  /* ======================== RENDER HEADER & SIDEBAR ======================== */
   function renderChrome() {
     const L = S.ledger;
     const ns = L.northStar;
     document.getElementById("ns-headline").textContent = `${ns.sloganCn}（${ns.sloganEn}）`;
-    document.getElementById("ns-sub").textContent = `${ns.positioning} ｜ ${ns.stage2Label}`;
+    document.getElementById("ns-sub").textContent = `新马高溢价热带体感科技品牌 · 90天冲日销100单`;
+
+    const orderPct = Math.min(100, Math.round((ns.currentDailyOrders / ns.stage1TargetOrders) * 100));
+    const revPct = Math.min(100, Math.round((ns.currentPhotoReviews / ns.targetPhotoReviews) * 100));
+    const vidPct = Math.min(100, Math.round((ns.currentGreenVideos / ns.targetGreenVideos) * 100));
 
     document.getElementById("ns-metrics").innerHTML = `
-      <div class="ns-kpi"><div class="ns-kpi-lbl">30天日销目标</div><div class="ns-kpi-num"><span class="hi">${ns.currentDailyOrders}</span> / ${ns.stage1TargetOrders}单</div></div>
-      <div class="ns-kpi"><div class="ns-kpi-lbl">带实拍图好评</div><div class="ns-kpi-num"><span class="hi">${ns.currentPhotoReviews}</span> / ${ns.targetPhotoReviews}条</div></div>
-      <div class="ns-kpi"><div class="ns-kpi-lbl">ROI≥5 绿灯视频</div><div class="ns-kpi-num"><span class="hi">${ns.currentGreenVideos}</span> / ${ns.targetGreenVideos}条</div></div>
-      <div class="ns-kpi"><div class="ns-kpi-lbl">全扣穿净利率</div><div class="ns-kpi-num">≥${ns.netMarginFloorPct}% <span style="font-size:11.5px;color:#6FE6B8;">(22-27%)</span></div></div>
+      <div class="ns-m">
+        <div class="ns-m-top"><span>30天日销</span><strong>${ns.currentDailyOrders}/${ns.stage1TargetOrders}</strong></div>
+        <div class="ns-bar"><i style="width:${Math.max(4, orderPct)}%"></i></div>
+      </div>
+      <div class="ns-m">
+        <div class="ns-m-top"><span>带图好评</span><strong>${ns.currentPhotoReviews}/${ns.targetPhotoReviews}</strong></div>
+        <div class="ns-bar"><i style="width:${Math.max(4, revPct)}%"></i></div>
+      </div>
+      <div class="ns-m">
+        <div class="ns-m-top"><span>绿灯视频</span><strong>${ns.currentGreenVideos}/${ns.targetGreenVideos}</strong></div>
+        <div class="ns-bar"><i style="width:${Math.max(4, vidPct)}%"></i></div>
+      </div>
+      <div class="ns-m">
+        <div class="ns-m-top"><span>净利红线</span><strong style="color:var(--green);">≥${ns.netMarginFloorPct}%</strong></div>
+        <div class="ns-bar"><i class="green" style="width:100%"></i></div>
+      </div>
     `;
 
-    const waitTasks = L.tasksCenter.tasks.filter((t) => t.status === "wait_confirm").length;
-    const waitVis = L.tasksCenter.visualReviews.filter((v) => v.decision === 0).length;
-    const totalWait = waitTasks + waitVis;
-
+    const pendingCount = buildTriageItems("pending").length;
     const tBadge = document.getElementById("nav-cnt-tasks");
-    tBadge.textContent = totalWait > 0 ? totalWait + "待批" : "全清";
-    tBadge.classList.toggle("red", totalWait > 0);
+    tBadge.textContent = pendingCount > 0 ? pendingCount : "0";
+    tBadge.classList.toggle("alert", pendingCount > 0);
+    tBadge.classList.toggle("ok", pendingCount === 0);
 
-    document.getElementById("mob-wait-tag").textContent = totalWait > 0 ? totalWait + "待批" : "全清";
-    document.getElementById("nav-cnt-reports").textContent = L.tasksCenter.reports.length + "条";
+    document.getElementById("mob-wait-tag").textContent = pendingCount > 0 ? pendingCount + "待批" : "全清";
+    document.getElementById("nav-cnt-reports").textContent = L.tasksCenter.reports.length;
 
-    const ev = L.selfEvolution || {};
-    const passCnt = (ev.guards || []).filter((g) => g.passed).length;
-    const totCnt = (ev.guards || []).length || 6;
-    document.getElementById("sb-guard-label").textContent = `自我闭环 ${passCnt}/${totCnt} 门禁全绿`;
-    document.getElementById("nav-cnt-evolve").textContent = `${passCnt}/${totCnt}绿`;
+    const passCnt = (L.selfEvolution.guards || []).filter((g) => g.passed).length;
+    const totCnt = (L.selfEvolution.guards || []).length || 6;
+    document.getElementById("sb-guard-label").textContent = `自我闭环 ${passCnt}/${totCnt} 全绿`;
+    document.getElementById("nav-cnt-evolve").textContent = `${passCnt}/${totCnt}`;
   }
 
+  /* ======================== VIEW 1: LINEAR SPLIT-PANE TRIAGE ======================== */
   function renderTasksView() {
-    const L = S.ledger;
-    const waiting = L.tasksCenter.tasks.filter((t) => t.status === "wait_confirm");
-    const confirmed = L.tasksCenter.tasks.filter((t) => t.status !== "wait_confirm");
-    const pendingVis = L.tasksCenter.visualReviews.filter((v) => v.decision === 0);
+    const pendingList = buildTriageItems("pending");
+    const doneList = buildTriageItems("done");
+    const activeList = S.triageFilter === "pending" ? pendingList : doneList;
 
-    const waitHtml = waiting.length === 0
-      ? `<div class="card green-left"><strong style="color:var(--green);">当前待你确认的任务已全部清零，团队与机器人正在按指令执行。</strong></div>`
-      : waiting.map((t) => `
-          <div class="card ${t.urgency === "red" ? "red-left" : "amber-left"}">
-            <div class="task-top">
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <span class="tag ${t.urgency === "red" ? "tag-red" : "tag-amber"}">${t.urgency === "red" ? "急办待确认" : "重要待确认"}</span>
-                <span class="tag tag-gray">${esc(t.category)} · 执行：${esc(t.assignee)}</span>
+    if (!S.selectedTriageKey || !activeList.some((x) => x.key === S.selectedTriageKey)) {
+      S.selectedTriageKey = activeList.length > 0 ? activeList[0].key : null;
+    }
+    const sel = activeList.find((x) => x.key === S.selectedTriageKey) || null;
+
+    const listRows = activeList.length === 0
+      ? `<div style="padding:36px 20px;text-align:center;color:var(--ink-3);font-size:13px;">${S.triageFilter === "pending" ? "今日所有待批任务与新图已全部清零。" : "暂无已处理记录。"}</div>`
+      : activeList.map((item) => {
+          const dotCls = item.urgency === "red" ? "dot-red" : (item.urgency === "amber" ? "dot-amber" : "dot-cyan");
+          return `
+            <div class="triage-row ${item.key === S.selectedTriageKey ? "selected" : ""}" data-select-triage="${esc(item.key)}">
+              <div class="tr-top">
+                <span style="display:inline-flex;align-items:center;gap:6px;"><span class="dot ${dotCls}"></span>${esc(item.category)}</span>
+                <span class="mono">${esc(item.metaRight)}</span>
               </div>
-              <span class="mono" style="font-weight:700;font-size:13.5px;">${t.budgetCny > 0 ? "预算上限 " + fmtCny(t.budgetCny) : "零费用动作"}</span>
+              <div class="tr-title">${esc(item.title)}</div>
             </div>
-            <div class="task-title">${esc(t.title)}</div>
-            <div class="task-why">直指北极星：${esc(t.whyNorthStar)}</div>
-            <div class="task-desc">${esc(t.detail)}</div>
-            <div class="task-actions">
-              <button class="btn btn-confirm" data-act="confirm-task" data-id="${esc(t.id)}">确认开干</button>
-              <button class="btn" data-act="defer-task" data-id="${esc(t.id)}">暂缓</button>
-            </div>
+          `;
+        }).join("");
+
+    let detailHtml = "";
+    if (!sel) {
+      detailHtml = `
+        <div class="detail-box" style="text-align:center;padding:56px 28px;">
+          <div style="width:42px;height:42px;border-radius:50%;background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
           </div>
-        `).join("");
-
-    const visHtml = pendingVis.length === 0
-      ? ""
-      : `
-        <h3 class="sec-title">
-          <span>待你审定的新内容大图（点选即归档，未获「1 用」严禁上架）</span>
-          <span style="font-size:12.5px;color:var(--ink-3);">剩 ${pendingVis.length} 组待审</span>
-        </h3>
-        <div class="grid-4">
-          ${pendingVis.map((v) => `
-            <div class="vis-card">
-              <img class="vis-img" src="${esc(v.thumb)}" alt="${esc(v.title)}" />
-              <div class="vis-body">
-                <div style="font-weight:800;font-size:14px;margin-bottom:4px;">${esc(v.title)}</div>
-                <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:4px;">用途：${esc(v.usage)}</div>
-                <div style="font-size:12px;color:var(--ink-3);">${esc(v.ruleNote)}</div>
-                <div class="vis-btns">
-                  <button class="btn btn-sm btn-confirm" data-act="decide-vis" data-id="${esc(v.id)}" data-val="1">1 用</button>
-                  <button class="btn btn-sm btn-amber" data-act="decide-vis" data-id="${esc(v.id)}" data-val="2">2 留</button>
-                  <button class="btn btn-sm btn-red" data-act="decide-vis" data-id="${esc(v.id)}" data-val="3">3 删</button>
-                </div>
-              </div>
-            </div>
-          `).join("")}
+          <div style="font-size:16px;font-weight:700;">今日拍板队列已全部清零</div>
+          <div style="font-size:13px;color:var(--ink-3);margin-top:6px;">阿万与 OpenClaw 正在按你的最新指令推进，可切换左侧「汇报中心」或「资料云盘」查看进展。</div>
         </div>
       `;
-
-    const confirmedHtml = confirmed.length === 0
-      ? ""
-      : `
-        <h3 class="sec-title"><span>你已点确认 · 正在推进中的事项（${confirmed.length}）</span></h3>
-        ${confirmed.map((t) => `
-          <div class="card green-left" style="padding:12px 18px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <div>
-                <span class="tag ${t.status === "confirmed" ? "tag-green" : "tag-gray"}" style="margin-right:8px;">${t.status === "confirmed" ? "已确认执行中" : "已暂缓"}</span>
-                <strong>${esc(t.title)}</strong>
-              </div>
-              <span style="font-size:12.5px;color:var(--ink-3);">执行岗：${esc(t.assignee)}</span>
+    } else if (sel.kind === "task") {
+      const t = sel.raw;
+      const isPending = t.status === "wait_confirm";
+      detailHtml = `
+        <div class="detail-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="pill ${t.urgency === "red" ? "pill-red" : "pill-amber"}"><span class="dot ${t.urgency === "red" ? "dot-red" : "dot-amber"}"></span>${t.urgency === "red" ? "急办待确认" : "重要待确认"}</span>
+              <span class="pill pill-gray">${esc(t.category)} · ${esc(t.assignee)}</span>
             </div>
+            <span class="mono" style="font-weight:600;color:var(--ink-2);">${t.budgetCny > 0 ? "预算上限 " + fmtCny(t.budgetCny) : "零费用动作"}</span>
           </div>
-        `).join("")}
+
+          <h2 style="font-size:18px;font-weight:700;margin:6px 0 0;line-height:1.4;">${esc(t.title)}</h2>
+
+          <div class="detail-why">
+            <span style="color:var(--cyan-dark);font-weight:700;">直指北极星目标：</span>${esc(t.whyNorthStar)}
+          </div>
+
+          <div style="font-size:13.5px;color:var(--ink-2);line-height:1.7;">
+            <strong style="color:var(--ink);">具体执行标准：</strong>${esc(t.detail)}
+          </div>
+
+          <div class="detail-action-bar">
+            ${isPending ? `
+              <button class="btn btn-green btn-lg" data-act="confirm-task" data-id="${esc(t.id)}">确认开干</button>
+              <button class="btn btn-lg" data-act="defer-task" data-id="${esc(t.id)}">暂缓</button>
+              <span class="kbd-hint">快捷键: Y 确认 · ↑↓ 切换下一条</span>
+            ` : `<span class="pill ${t.status === "confirmed" ? "pill-green" : "pill-gray"}">${t.status === "confirmed" ? "老板已确认 · 推进中" : "已暂缓"}</span>`}
+          </div>
+        </div>
       `;
+    } else {
+      const v = sel.raw;
+      const isPending = v.decision === 0;
+      const decText = v.decision === 1 ? "1 用（已收录上架）" : (v.decision === 2 ? "2 留（保留备选）" : "3 删（淘汰重拍）");
+      detailHtml = `
+        <div class="detail-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+            <span class="pill pill-cyan"><span class="dot dot-cyan"></span>新视觉单张审片（未获「1用」严禁上架）</span>
+            <span class="mono" style="font-size:12px;color:var(--ink-3);">${esc(v.id)}</span>
+          </div>
+          <h2 style="font-size:17px;font-weight:700;margin:4px 0 0;">${esc(v.title)}</h2>
+          <img class="detail-vis-img" src="${esc(v.thumb)}" alt="${esc(v.title)}" />
+          <div style="font-size:13px;color:var(--ink-2);"><strong>投放去向：</strong>${esc(v.usage)} ｜ <strong>铁律核查：</strong>${esc(v.ruleNote)}</div>
+          <div class="detail-action-bar">
+            ${isPending ? `
+              <button class="btn btn-green btn-lg" data-act="decide-vis" data-id="${esc(v.id)}" data-val="1">1 用 · 收录上架</button>
+              <button class="btn btn-amber-soft btn-lg" data-act="decide-vis" data-id="${esc(v.id)}" data-val="2">2 留 · 保留备选</button>
+              <button class="btn btn-red-soft btn-lg" data-act="decide-vis" data-id="${esc(v.id)}" data-val="3">3 删 · 淘汰重拍</button>
+              <span class="kbd-hint">快捷键: 1 / 2 / 3</span>
+            ` : `<span class="pill pill-green">${decText}</span>`}
+          </div>
+        </div>
+      `;
+    }
 
     return `
-      <div class="page-head">
-        <h1 class="page-title">任务中心（必须经你确认才准动手）</h1>
-        <div class="page-sub">所有花钱、寄样、换代理、上新图动作统一收拢在此，你点「确认开干」后自动进入汇报中心跟进</div>
+      <div class="triage-shell">
+        <section class="triage-list-pane">
+          <div class="triage-list-head">
+            <div class="seg-tabs">
+              <button class="seg-btn ${S.triageFilter === "pending" ? "active" : ""}" data-tfilter="pending">待我拍板 (${pendingList.length})</button>
+              <button class="seg-btn ${S.triageFilter === "done" ? "active" : ""}" data-tfilter="done">已处理 (${doneList.length})</button>
+            </div>
+            <span class="mono" style="font-size:11px;color:var(--ink-3);">左选 · 右批</span>
+          </div>
+          <div>${listRows}</div>
+        </section>
+        <section class="triage-detail-pane">${detailHtml}</section>
       </div>
-      ${waitHtml}
-      ${visHtml}
-      ${confirmedHtml}
     `;
   }
 
+  /* ======================== VIEW 2: REPORTS ======================== */
   function renderReportsView() {
-    const repHtml = S.ledger.tasksCenter.reports.map((r) => `
-      <div class="card mint-left">
-        <div class="task-top">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span class="tag tag-mint">${esc(r.tag)}</span>
-            <strong>${esc(r.actor)}</strong>
+    const items = S.ledger.tasksCenter.reports.map((r) => `
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="pill pill-cyan">${esc(r.tag)}</span>
+            <strong style="font-size:13px;">${esc(r.actor)}</strong>
           </div>
           <span class="mono" style="font-size:12px;color:var(--ink-3);">${esc(r.time)}</span>
         </div>
-        <div style="font-weight:800;font-size:15.5px;margin:4px 0;">${esc(r.title)}</div>
-        <div style="font-size:13.5px;color:var(--ink-2);">${esc(r.summary)}</div>
-        ${r.extUrl ? `<div style="margin-top:10px;"><a class="btn btn-sm" href="${esc(r.extUrl)}" target="_blank" rel="noopener">${esc(r.linkText || "查看线上凭证")}</a></div>` : ""}
-        ${r.linkTab ? `<div style="margin-top:10px;"><button class="btn btn-sm" data-goto="${esc(r.linkTab)}">${esc(r.linkText || "跳转查看")}</button></div>` : ""}
+        <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${esc(r.title)}</div>
+        <div style="font-size:13px;color:var(--ink-2);line-height:1.65;">${esc(r.summary)}</div>
+        ${r.extUrl ? `<div style="margin-top:10px;"><a class="btn btn-sm" href="${esc(r.extUrl)}" target="_blank" rel="noopener">${esc(r.linkText || "打开查看证据")}</a></div>` : ""}
+        ${r.linkTab ? `<div style="margin-top:10px;"><button class="btn btn-sm" data-goto="${esc(r.linkTab)}">${esc(r.linkText || "前往查看")}</button></div>` : ""}
       </div>
     `).join("");
 
     return `
-      <div class="page-head">
-        <h1 class="page-title">汇报中心（阿万与机器人干完活的交账简报）</h1>
-        <div class="page-sub">按时间倒序汇总所有已完成成果、自动巡检回执与你的拍板记录，每天 1 分钟看完进展</div>
+      <div class="stage-pad">
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">汇报中心</h1>
+            <div class="view-sub">阿万与自动化机器人的每日完工交账简报与你的拍板留痕，按时间倒序排列</div>
+          </div>
+        </div>
+        ${items}
       </div>
-      ${repHtml}
     `;
   }
 
+  /* ======================== VIEW 3: DOCS & GOOGLE DRIVE ======================== */
   function renderDocsView() {
     const D = S.ledger.docsCenter;
-    const cabsHtml = D.cabinets.map((cab) => {
-      const rows = cab.items.map((it) => {
-        const localBtn = (S.isLocalMac && it.localRel)
-          ? `<a class="btn btn-sm btn-dark" href="/workspace-file?rel=${encodeURIComponent(it.localRel)}" target="_blank" rel="noopener">本机秒开原件</a>`
-          : "";
-        const driveBtn = (it.driveUrl || cab.driveUrl)
-          ? `<a class="btn btn-sm" href="${esc(it.driveUrl || cab.driveUrl)}" target="_blank" rel="noopener">打开云盘</a>`
-          : "";
-        return `
-          <div class="doc-row">
-            <div>
-              <span class="tag tag-mint" style="margin-right:8px;">${esc(it.tag)}</span>
-              <strong>${esc(it.name)}</strong>
-            </div>
-            <div style="display:flex;gap:8px;">${localBtn}${driveBtn}</div>
+    const cabsHtml = D.cabinets.map((cab) => `
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:14.5px;">${esc(cab.title)}</strong>
+            <span class="pill pill-green">${esc(cab.badge)}</span>
           </div>
-        `;
-      }).join("");
-
-      return `
-        <div class="card">
-          <div class="task-top" style="border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:6px;">
-            <div>
-              <strong style="font-size:15.5px;">${esc(cab.title)}</strong>
-              <span class="tag tag-green" style="margin-left:8px;">${esc(cab.badge)}</span>
-            </div>
-            <span class="mono" style="font-size:12px;color:var(--ink-3);">自动扫描本机 ${cab.localCount} 份 · 更新 ${esc(cab.updatedAt)}</span>
-          </div>
-          ${rows}
+          <span class="mono" style="font-size:11.5px;color:var(--ink-3);">自动同步 ${cab.localCount} 份 · ${esc(cab.updatedAt)}</span>
         </div>
-      `;
-    }).join("");
+        ${cab.items.map((it) => `
+          <div class="row-item">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill pill-gray">${esc(it.tag)}</span>
+              <span style="font-weight:500;">${esc(it.name)}</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              ${(S.isLocalMac && it.localRel) ? `<a class="btn btn-sm btn-primary" href="/workspace-file?rel=${encodeURIComponent(it.localRel)}" target="_blank" rel="noopener">本机秒开</a>` : ""}
+              ${(it.driveUrl || cab.driveUrl) ? `<a class="btn btn-sm" href="${esc(it.driveUrl || cab.driveUrl)}" target="_blank" rel="noopener">Google 云盘</a>` : ""}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `).join("");
 
     return `
-      <div class="page-head">
-        <h1 class="page-title">资料与云盘中心（Google 云盘总库直连 + 5 大定版铁柜）</h1>
-        <div class="page-sub">本机新增封板文件自动扫描归档，彻底隔离历史废稿，点一下直开最新原件</div>
-      </div>
-
-      <div class="card mint-left" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-          <div style="font-weight:800;font-size:15.5px;">Google 云盘《LUX EACH° — 正式封板唯一总库》已接入</div>
-          <div style="font-size:13px;color:var(--ink-2);margin-top:2px;">发厂、开店、报商标统一取自以下 5 个终版柜，99 号历史作废仓严禁混用。</div>
+      <div class="stage-pad">
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">资料与云盘中心</h1>
+            <div class="view-sub">Google 云盘官方封板唯一总库已直连，99 号历史旧稿彻底隔离，支持左上角 ⌘K 秒搜任意文件</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-cyan" href="${esc(D.masterDriveUrl)}" target="_blank" rel="noopener">打开 Google 云盘正式总库</a>
+            <a class="btn" href="${esc(D.viDriveUrl)}" target="_blank" rel="noopener">打开 VI 视觉总库</a>
+          </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-mint" href="${esc(D.masterDriveUrl)}" target="_blank" rel="noopener">打开 Google 云盘正式封板总库</a>
-          <a class="btn" href="${esc(D.viDriveUrl)}" target="_blank" rel="noopener">打开云盘 VI 视觉总库</a>
-        </div>
+        ${cabsHtml}
       </div>
-
-      ${cabsHtml}
     `;
   }
 
+  /* ======================== VIEW 4: SOCIAL MEDIA & WEBSITE ======================== */
   function renderMediaView() {
     const M = S.ledger.mediaCenter;
     const W = M.websiteStatus;
     const optMedia = (S.ledger.selfEvolution.optimizations || [])[1];
 
-    const chanCards = M.channels.map((ch) => `
-      <div class="card ${ch.badgeCls === "green" ? "green-left" : "amber-left"}" style="margin-bottom:0;">
-        <div class="task-top">
-          <strong>${esc(ch.name)}</strong>
-          <span class="tag ${ch.badgeCls === "green" ? "tag-green" : "tag-amber"}">${esc(ch.status)}</span>
-        </div>
-        <div class="mono" style="font-weight:700;color:var(--mint-dark);margin-bottom:6px;">${esc(ch.handle)}</div>
-        <div style="font-size:13px;margin-bottom:5px;"><strong>当前进度：</strong>${esc(ch.progressText)}</div>
-        <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:5px;"><strong>排期节奏：</strong>${esc(ch.cadence)}</div>
-        <div style="font-size:12px;color:var(--ink-3);">${esc(ch.metricsText)}</div>
-        ${ch.url ? `<div style="margin-top:10px;"><a class="btn btn-sm" href="${esc(ch.url)}" target="_blank" rel="noopener">直达主页验看</a></div>` : ""}
-      </div>
-    `).join("");
-
-    const dhCards = M.digitalHumans.map((d) => `
-      <div class="vis-card">
-        <img class="vis-img" style="height:165px;" src="${esc(d.thumb)}" alt="${esc(d.code)}" />
-        <div class="vis-body">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${esc(d.code)}</strong>
-            <span class="tag tag-green">${esc(d.status)}</span>
-          </div>
-          <div style="font-size:12.5px;color:var(--ink-2);margin-top:6px;">${esc(d.role)}</div>
-        </div>
-      </div>
-    `).join("");
-
     return `
-      <div class="page-head">
-        <h1 class="page-title">自媒体与官网内容中心</h1>
-        <div class="page-sub">统一管理 luxeach.com 官网门面、四大官方社媒阵地、4 位锁脸数字人与导流数据分析</div>
-      </div>
-
-      ${optMedia ? `
-        <div class="card mint-left">
-          <div style="font-size:12px;font-weight:800;color:var(--mint-dark);">自媒体内容自我优化策略</div>
-          <div style="font-weight:700;margin:3px 0;">${esc(optMedia.finding)}</div>
-          <div style="font-size:13px;color:var(--ink-2);">${esc(optMedia.action)}</div>
-        </div>
-      ` : ""}
-
-      <div class="card green-left">
-        <div class="task-top">
+      <div class="stage-pad">
+        <div class="view-head">
           <div>
-            <span class="tag tag-green" style="margin-right:8px;">HTTPS 绿锁在线 · 响应 ${W.latencyMs}ms</span>
-            <strong style="font-size:15.5px;">品牌门面官网：https://luxeach.com</strong>
+            <h1 class="view-title">自媒体与官网内容中心</h1>
+            <div class="view-sub">统筹 luxeach.com 品牌门面官网、四大官方社媒阵地、4 位锁脸数字人与导流数据</div>
           </div>
-          <a class="btn btn-sm btn-dark" href="https://luxeach.com" target="_blank" rel="noopener">打开正式官网</a>
+          <a class="btn btn-primary" href="https://luxeach.com" target="_blank" rel="noopener">查看正式官网 luxeach.com</a>
         </div>
-        <div style="font-size:13px;color:var(--ink-2);margin-top:4px;">${esc(W.version)}</div>
-        <div style="font-size:13px;color:var(--ink-2);margin-top:4px;"><strong>生效 7 大屏：</strong>${esc(W.screensLive)}</div>
+
+        ${optMedia ? `
+          <div class="card" style="background:var(--cyan-soft);border-color:#CBE8E9;">
+            <div style="font-size:11.5px;font-weight:700;color:var(--cyan-dark);">自媒体内容自我优化建议</div>
+            <div style="font-weight:700;margin:2px 0;">${esc(optMedia.finding)}</div>
+            <div style="font-size:13px;color:var(--ink-2);">${esc(optMedia.action)}</div>
+          </div>
+        ` : ""}
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="pill pill-green"><span class="dot dot-green"></span>HTTPS 绿锁在线 · ${W.latencyMs}ms</span>
+              <strong>https://luxeach.com（零月租品牌背书门面）</strong>
+            </div>
+            <span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近巡检 ${esc(W.lastChecked)}</span>
+          </div>
+          <div style="font-size:13px;color:var(--ink-2);">${esc(W.version)}</div>
+          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;">7 屏全生效：${esc(W.screensLive)}</div>
+        </div>
+
+        <div class="sec-h"><span>四大官方社媒阵地</span><span class="mono" style="font-size:12px;color:var(--ink-3);">公关邮箱 pr@luxeach.com 在线</span></div>
+        <div class="grid-2">
+          ${M.channels.map((ch) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <strong>${esc(ch.name)}</strong>
+                <span class="pill ${ch.badgeCls === "green" ? "pill-green" : "pill-amber"}"><span class="dot ${ch.badgeCls === "green" ? "dot-green" : "dot-amber"}"></span>${esc(ch.status)}</span>
+              </div>
+              <div class="mono" style="font-size:12.5px;color:var(--cyan-dark);font-weight:600;margin-bottom:6px;">${esc(ch.handle)}</div>
+              <div style="font-size:13px;margin-bottom:4px;">${esc(ch.progressText)}</div>
+              <div style="font-size:12px;color:var(--ink-3);">${esc(ch.cadence)}</div>
+              ${ch.url ? `<div style="margin-top:10px;"><a class="btn btn-sm" href="${esc(ch.url)}" target="_blank" rel="noopener">直达主页验看</a></div>` : ""}
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="sec-h"><span>4 位官方固定锁脸数字人资产（严禁换脸串戏）</span></div>
+        <div class="grid-4">
+          ${M.digitalHumans.map((d) => `
+            <div class="dh-card">
+              <img class="dh-img" src="${esc(d.thumb)}" alt="${esc(d.code)}" />
+              <div class="dh-info">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <strong style="font-size:13.5px;">${esc(d.code)}</strong>
+                  <span class="pill pill-green">${esc(d.status)}</span>
+                </div>
+                <div style="font-size:12px;color:var(--ink-2);">${esc(d.role)}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
       </div>
-
-      <h3 class="sec-title"><span>四大官方社媒阵地状态与导流追踪</span><span style="font-size:12.5px;color:var(--ink-3);">对外邮箱 pr@luxeach.com 在线</span></h3>
-      <div class="grid-2">${chanCards}</div>
-
-      <h3 class="sec-title"><span>专门生内容团队：4 位官方固定锁脸数字人</span></h3>
-      <div class="grid-4">${dhCards}</div>
     `;
   }
 
+  /* ======================== VIEW 5: STORES, CREATORS & INVENTORY ======================== */
   function renderOpsView() {
     const O = S.ledger.opsCenter;
-    const storeCards = O.stores.map((s) => `
-      <div class="card" style="margin-bottom:0;">
-        <div class="task-top">
-          <strong>${esc(s.name)}</strong>
-          <span class="tag tag-mint">平台扣点 ${s.feePct}%</span>
-        </div>
-        <div style="font-size:13px;color:var(--ink-2);margin-bottom:8px;">${esc(s.stage)}</div>
-        <div class="mono" style="font-size:12.5px;color:var(--ink-2);">
-          今日实单：<strong>${s.todayOrders}</strong> ｜ 早鸟200单停券进度：<strong>${s.earlyBirdUsed}/${s.earlyBirdLimit}</strong> ｜ 带图好评：<strong>${s.photoReviews}/30</strong>
-        </div>
-      </div>
-    `).join("");
-
-    const priceRows = O.pricing.map((p) => `
-      <tr>
-        <td><strong>${esc(p.item)}</strong></td>
-        <td>${esc(p.site)}</td>
-        <td class="mono">${p.cur} ${p.orig.toFixed(2)}</td>
-        <td class="mono" style="font-weight:700;">${p.cur} ${p.reg.toFixed(2)}</td>
-        <td class="mono" style="color:var(--mint-dark);font-weight:700;">${p.cur} ${p.earlyBird.toFixed(2)}</td>
-        <td class="mono" style="color:var(--red);">${p.cur} ${p.floor.toFixed(2)}</td>
-        <td class="mono" style="color:var(--green);font-weight:700;">¥${p.netAfter25CommCny.toFixed(1)} / 套</td>
-        <td class="mono" style="font-weight:700;">≤ ${p.cur} ${p.maxAdCpa.toFixed(2)}</td>
-      </tr>
-    `).join("");
-
-    const cityRows = O.cityGrids.map((g) => `
-      <tr>
-        <td><strong>${esc(g.city)}</strong></td>
-        <td>${esc(g.power)}</td>
-        <td class="mono">¥${g.shipCny.toFixed(1)}/单</td>
-        <td class="mono">首波 ${g.quota} 人</td>
-        <td class="mono">初筛 ${g.pool} → 已寄 ${g.shipped} → 出片 ${g.videos}</td>
-      </tr>
-    `).join("");
-
     return `
-      <div class="page-head">
-        <h1 class="page-title">门店与达人投流运营中心</h1>
-        <div class="page-sub">统筹 TikTok / Lazada 新马 4 家门店、三层定价保本铁尺、分城市活水达人与集运仓 15 天断货红线</div>
-      </div>
-
-      <div class="grid-2" style="margin-bottom:14px;">${storeCards}</div>
-
-      <div class="card">
-        <div style="font-weight:800;margin-bottom:10px;">双主力款三层定价、扣 25% 达人佣金后真净赚与广告保本上限</div>
-        <div class="clean-table-wrap">
-          <table class="clean-table">
-            <thead><tr><th>主力商品</th><th>市场</th><th>后台原价</th><th>常态价</th><th>首月早鸟</th><th>退守底线</th><th>扣25%达人后单套净赚</th><th>单笔广告保本上限</th></tr></thead>
-            <tbody>${priceRows}</tbody>
-          </table>
-        </div>
-      </div>
-
-      <h3 class="sec-title"><span>新马分城市消费力活水达人网格与投流红绿灯铁尺</span></h3>
-      <div class="card">
-        <div style="font-size:13px;color:var(--ink-2);margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--surface-soft);">
-          <strong>红绿灯自动判据：</strong>${esc(O.adRuleSummary)}
-        </div>
-        <div class="clean-table-wrap">
-          <table class="clean-table">
-            <thead><tr><th>国家与细分城市圈</th><th>购买力特征</th><th>绑定运费线</th><th>首波抓号配额</th><th>五步活水漏斗</th></tr></thead>
-            <tbody>${cityRows}</tbody>
-          </table>
-        </div>
-      </div>
-
-      <h3 class="sec-title"><span>国内集运仓备货与 15 天断货红线监控</span></h3>
-      <div class="grid-2">
-        ${O.inventory.map((inv) => `
-          <div class="card amber-left" style="margin-bottom:0;">
-            <div class="task-top"><strong>${esc(inv.sku)}</strong><span class="tag tag-amber">在仓 ${inv.inStock} 套 · 首单目标 ${inv.targetBatch} 套</span></div>
-            <div style="font-size:13px;color:var(--ink-2);">源头厂：${esc(inv.factory)} ｜ 落地实本 <strong class="mono">¥${inv.costCny}</strong>/套 ｜ 实装毛重 <strong class="mono">${inv.weightG}g</strong> (&lt;440g)</div>
-            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;">${esc(inv.note)}</div>
+      <div class="stage-pad">
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">门店与达人投流运营</h1>
+            <div class="view-sub">新马 4 店进度、双主链三层定价保本线、分城市活水达人网格与集运仓 15 天库存预警</div>
           </div>
-        `).join("")}
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          ${O.stores.map((s) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>${esc(s.name)}</strong>
+                <span class="pill pill-gray">扣点 ${s.feePct}%</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px;">${esc(s.stage)}</div>
+              <div class="mono" style="font-size:12px;color:var(--ink-3);">实单 ${s.todayOrders} ｜ 早鸟停券线 ${s.earlyBirdUsed}/${s.earlyBirdLimit} ｜ 带图好评 ${s.photoReviews}/30</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="sec-h"><span>双主力款三层定价与保本广告费铁尺</span></div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div class="clean-table-wrap">
+            <table class="clean-table">
+              <thead><tr><th>主力商品</th><th>站点</th><th>原价</th><th>常态价</th><th>首月早鸟</th><th>底线价</th><th>扣25%达人净赚</th><th>广告保本上限</th></tr></thead>
+              <tbody>
+                ${O.pricing.map((p) => `
+                  <tr>
+                    <td><strong>${esc(p.item)}</strong></td>
+                    <td>${esc(p.site)}</td>
+                    <td class="mono">${p.cur} ${p.orig.toFixed(2)}</td>
+                    <td class="mono" style="font-weight:600;">${p.cur} ${p.reg.toFixed(2)}</td>
+                    <td class="mono" style="color:var(--cyan-dark);font-weight:700;">${p.cur} ${p.earlyBird.toFixed(2)}</td>
+                    <td class="mono" style="color:var(--red);">${p.cur} ${p.floor.toFixed(2)}</td>
+                    <td class="mono" style="color:var(--green);font-weight:700;">¥${p.netAfter25CommCny.toFixed(1)}</td>
+                    <td class="mono" style="font-weight:600;">≤ ${p.cur} ${p.maxAdCpa.toFixed(2)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec-h"><span>新马分城市活水达人网格与投流红绿灯规则</span></div>
+        <div class="card">
+          <div style="font-size:12.5px;color:var(--ink-2);padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line);">${esc(O.adRuleSummary)}</div>
+          <div class="clean-table-wrap">
+            <table class="clean-table">
+              <thead><tr><th>细分城市网格</th><th>消费力定位</th><th>绑定运费</th><th>首波配额</th><th>实时漏斗</th></tr></thead>
+              <tbody>
+                ${O.cityGrids.map((g) => `
+                  <tr>
+                    <td><strong>${esc(g.city)}</strong></td>
+                    <td>${esc(g.power)}</td>
+                    <td class="mono">¥${g.shipCny.toFixed(1)}</td>
+                    <td class="mono">${g.quota} 人</td>
+                    <td class="mono">初筛 ${g.pool} → 已寄 ${g.shipped} → 出片 ${g.videos}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec-h"><span>国内集运仓分品备货与 15 天断货红线</span></div>
+        <div class="grid-2">
+          ${O.inventory.map((inv) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>${esc(inv.sku)}</strong>
+                <span class="pill pill-amber"><span class="dot dot-amber"></span>在仓 ${inv.inStock} / 目标 ${inv.targetBatch}</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--ink-2);">${esc(inv.factory)} ｜ 实本 <strong class="mono">¥${inv.costCny}</strong> ｜ 毛重 <strong class="mono">${inv.weightG}g</strong></div>
+              <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">${esc(inv.note)}</div>
+            </div>
+          `).join("")}
+        </div>
       </div>
     `;
   }
 
+  /* ======================== VIEW 6: ANALYTICS, VISUAL BARS & SELF-EVOLUTION ======================== */
   function renderAnalyticsView() {
     const O = S.ledger.opsCenter;
     const F = O.financeSummary;
     const ev = S.ledger.selfEvolution;
 
-    const optCards = (ev.optimizations || []).map((op) => `
-      <div class="card mint-left" style="margin-bottom:0;">
-        <div style="font-size:12px;font-weight:800;color:var(--mint-dark);">${esc(op.area)}</div>
-        <div style="font-weight:700;font-size:14px;margin:4px 0;">${esc(op.finding)}</div>
-        <div style="font-size:13px;color:var(--ink-2);">${esc(op.action)}</div>
-      </div>
-    `).join("");
+    // Stacked Capital Bar percentages (base ¥30,000)
+    const totalPool = F.realizedSpentCny + F.cashAvailableCny;
+    const spentPct = Math.round((F.realizedSpentCny / totalPool) * 100);
+    const lockedPct = Math.round((F.lockedPendingBudgetCny / totalPool) * 100);
+    const freePct = Math.max(0, 100 - spentPct - lockedPct);
+    const freeCash = Math.max(0, F.cashAvailableCny - F.lockedPendingBudgetCny);
 
-    const guardRows = (ev.guards || []).map((g) => `
-      <tr>
-        <td class="mono" style="font-weight:700;">${esc(g.id)}</td>
-        <td><strong>${esc(g.rule)}</strong><div style="font-size:12px;color:var(--ink-3);">${esc(g.standard)}</div></td>
-        <td><span class="tag ${g.passed ? "tag-green" : "tag-red"}">${g.passed ? "防错全绿" : "触发拦截"}</span></td>
-        <td style="font-size:13px;">${esc(g.detail)}</td>
-      </tr>
-    `).join("");
+    // Visual per-unit margin breakdown (常态价扣25%达人佣金口径)
+    const unitBars = [
+      { label: "新加坡 · 30-Boxers PRO 男裤3条装（常态 S$39.90 ≈ ¥215.5）", costPct: 21, shipPct: 9, feePct: 33, netPct: 37, netCny: "¥61.3–108.4" },
+      { label: "马来西亚 · 30-Boxers PRO 男裤3条装（常态 RM 109 ≈ ¥179.9）", costPct: 25, shipPct: 8, feePct: 33, netPct: 34, netCny: "¥50.5–91.3" },
+      { label: "新加坡 · 30-Socks 200N 船袜5双装（常态 S$22.90 ≈ ¥123.7）", costPct: 23, shipPct: 16, feePct: 33, netPct: 28, netCny: "¥34.3–65.2" },
+      { label: "马来西亚 · 30-Socks 200N 船袜5双装（常态 RM 59 ≈ ¥97.4）", costPct: 29, shipPct: 14, feePct: 33, netPct: 24, netCny: "¥22.7–47.0" }
+    ];
 
     return `
-      <div class="page-head">
-        <h1 class="page-title">全盘数据分析与自我进化中心</h1>
-        <div class="page-sub">穿透 8 项成本算清兜里真实净赚，并展示系统围绕北极星自动生成的优化策略与 6 道防错代码门禁</div>
-      </div>
-
-      <div class="grid-3" style="margin-bottom:20px;">
-        <div class="card mint-left" style="margin-bottom:0;">
-          <div style="display:flex;justify-content:space-between;"><span style="font-size:13px;font-weight:700;color:var(--ink-2);">今日四店全扣穿真实净赚</span><span class="tag tag-mint">0 虚构假账</span></div>
-          <div class="big-num">${fmtCny(F.todayTrueNetCny)}</div>
-          <div style="font-size:12.5px;color:var(--ink-3);">成衣+V3.0包材+跨境运费+平台扣点+25%佣金+广告全扣净值</div>
+      <div class="stage-pad">
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">数据分析与自我进化中心</h1>
+            <div class="view-sub">8 项成本全扣穿真账本、资金水位比例条、单套利润拆解与 6 道防错代码门禁</div>
+          </div>
         </div>
-        <div class="card green-left" style="margin-bottom:0;">
-          <div style="display:flex;justify-content:space-between;"><span style="font-size:13px;font-weight:700;color:var(--ink-2);">启动准备金可用余额</span><span class="tag tag-green">现金流清晰</span></div>
-          <div class="big-num">${fmtCny(F.cashAvailableCny)}</div>
-          <div style="font-size:12.5px;color:var(--ink-3);">${esc(F.realizedNote)}</div>
-        </div>
-        <div class="card amber-left" style="margin-bottom:0;">
-          <div style="display:flex;justify-content:space-between;"><span style="font-size:13px;font-weight:700;color:var(--ink-2);">已锁上限待批付预算</span><span class="tag tag-amber">未点头不花钱</span></div>
-          <div class="big-num">${fmtCny(F.lockedPendingBudgetCny)}</div>
-          <div style="font-size:12.5px;color:var(--ink-3);">${esc(F.lockedNote)}</div>
-        </div>
-      </div>
 
-      <h3 class="sec-title"><span>自我优化引擎：围绕北极星自动指出的三大发力点</span></h3>
-      <div class="grid-3" style="margin-bottom:22px;">${optCards}</div>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12.5px;color:var(--ink-2);">今日四店全扣穿真净赚</span><span class="pill pill-gray">0 虚构假账</span></div>
+            <div class="kpi-num">${fmtCny(F.todayTrueNetCny)}</div>
+            <div style="font-size:12px;color:var(--ink-3);">四店本周提交审核 · 出单后自动扣穿8项成本</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12.5px;color:var(--ink-2);">账上可用启动现金</span><span class="pill pill-green">水位充裕</span></div>
+            <div class="kpi-num">${fmtCny(F.cashAvailableCny)}</div>
+            <div style="font-size:12px;color:var(--ink-3);">扣除已锁待批预算后净余 ${fmtCny(freeCash)}</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12.5px;color:var(--ink-2);">已锁上限待批付预算</span><span class="pill pill-amber">未批不付</span></div>
+            <div class="kpi-num">${fmtCny(F.lockedPendingBudgetCny)}</div>
+            <div style="font-size:12px;color:var(--ink-3);">新马25类商标 ≤¥5,500 + 看厂白样 ¥680</div>
+          </div>
+        </div>
 
-      <h3 class="sec-title">
-        <span>自我闭环 6 道防错代码门禁（每次巡检真跑校验，违规自动推任务单拦截）</span>
-        <span class="mono" style="font-size:12px;color:var(--ink-3);">最近巡检：${esc(ev.lastRunAt || S.ledger.meta.updatedAt)}</span>
-      </h3>
-      <div class="card">
-        <div class="clean-table-wrap">
-          <table class="clean-table">
-            <thead><tr><th>门禁编号</th><th>自我闭环防错铁律</th><th>实时状态</th><th>本轮自动扫描结果</th></tr></thead>
-            <tbody>${guardRows}</tbody>
-          </table>
+        <!-- 资金水位可视化比例条 -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13.5px;">启动资金水位拆解条（总盘 ${fmtCny(totalPool)}）</strong>
+            <span class="mono" style="font-size:12px;color:var(--ink-3);">实付 ${spentPct}% · 锁预算 ${lockedPct}% · 自由现金 ${freePct}%</span>
+          </div>
+          <div class="stacked-bar">
+            <div class="sb-seg seg-spent" style="width:${spentPct}%"></div>
+            <div class="sb-seg seg-locked" style="width:${lockedPct}%"></div>
+            <div class="sb-seg seg-free" style="width:${freePct}%"></div>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><span class="dot" style="background:var(--ink);"></span>已实付（国内商标与公证 ${fmtCny(F.realizedSpentCny)}）</span>
+            <span class="legend-item"><span class="dot" style="background:var(--amber);"></span>已锁待批预算（${fmtCny(F.lockedPendingBudgetCny)}）</span>
+            <span class="legend-item"><span class="dot" style="background:var(--cyan);"></span>随时可调动自由现金（${fmtCny(freeCash)}）</span>
+          </div>
+        </div>
+
+        <!-- 单套成本与真净赚结构对比条 -->
+        <div class="sec-h"><span>双主力款单套利润结构拆解（扣25%达人佣金 vs 自然流）</span></div>
+        <div class="card">
+          <div class="legend-row" style="margin-bottom:12px;">
+            <span class="legend-item"><span class="dot" style="background:#64748B;"></span>成衣+V3.0包材</span>
+            <span class="legend-item"><span class="dot" style="background:#94A3B8;"></span>跨境空运费</span>
+            <span class="legend-item"><span class="dot" style="background:#D97706;"></span>平台扣点+25%达人佣金</span>
+            <span class="legend-item"><span class="dot" style="background:var(--green);"></span>单套落袋真净赚（均稳超 20% 北极星底线）</span>
+          </div>
+          ${unitBars.map((u) => `
+            <div style="margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                <span>${esc(u.label)}</span>
+                <strong class="mono" style="color:var(--green);">净赚 ${u.netCny}</strong>
+              </div>
+              <div class="stacked-bar" style="height:8px;margin:5px 0 0;">
+                <div class="sb-seg seg-cost" style="width:${u.costPct}%"></div>
+                <div class="sb-seg seg-ship" style="width:${u.shipPct}%"></div>
+                <div class="sb-seg seg-comm" style="width:${u.feePct}%"></div>
+                <div class="sb-seg seg-net" style="width:${u.netPct}%"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- 自我优化三大结论 -->
+        <div class="sec-h"><span>自我优化引擎：围绕北极星自动生成的 3 大行动结论</span></div>
+        <div class="grid-3" style="margin-bottom:16px;">
+          ${(ev.optimizations || []).map((op) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="font-size:11.5px;font-weight:700;color:var(--cyan-dark);">${esc(op.area)}</div>
+              <div style="font-weight:700;font-size:13.5px;margin:4px 0;">${esc(op.finding)}</div>
+              <div style="font-size:12.5px;color:var(--ink-2);">${esc(op.action)}</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- 自我闭环 6 道代码防错门禁 -->
+        <div class="sec-h"><span>自我闭环 6 道防错代码门禁</span><span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近自动巡检：${esc(ev.lastRunAt || S.ledger.meta.updatedAt)}</span></div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div class="clean-table-wrap">
+            <table class="clean-table">
+              <thead><tr><th>编号</th><th>防错门禁铁律</th><th>状态</th><th>本轮自动扫描实果</th></tr></thead>
+              <tbody>
+                ${(ev.guards || []).map((g) => `
+                  <tr>
+                    <td class="mono" style="font-weight:600;">${esc(g.id)}</td>
+                    <td><strong>${esc(g.rule)}</strong><div style="font-size:11.5px;color:var(--ink-3);">${esc(g.standard)}</div></td>
+                    <td><span class="pill ${g.passed ? "pill-green" : "pill-red"}"><span class="dot ${g.passed ? "dot-green" : "dot-red"}"></span>${g.passed ? "通过" : "拦截"}</span></td>
+                    <td style="font-size:12.5px;">${esc(g.detail)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     `;
@@ -605,11 +752,56 @@
     else stage.innerHTML = renderAnalyticsView();
   }
 
+  /* ======================== GLOBAL INSTANT SEARCH (⌘K) ======================== */
+  function runGlobalSearch(q) {
+    const pop = document.getElementById("search-popover");
+    const term = (q || "").trim().toLowerCase();
+    if (!term || !S.ledger) {
+      pop.classList.remove("open");
+      pop.innerHTML = "";
+      return;
+    }
+    const hits = [];
+    S.ledger.tasksCenter.tasks.forEach((t) => {
+      if ((t.title + t.detail + t.category).toLowerCase().includes(term)) {
+        hits.push({ kind: "任务中心", text: t.title, nav: "tasks", triageKey: "task:" + t.id });
+      }
+    });
+    S.ledger.docsCenter.cabinets.forEach((cab) => {
+      cab.items.forEach((it) => {
+        if ((it.name + it.tag + cab.title).toLowerCase().includes(term)) {
+          const href = (S.isLocalMac && it.localRel) ? `/workspace-file?rel=${encodeURIComponent(it.localRel)}` : (it.driveUrl || cab.driveUrl);
+          hits.push({ kind: "云盘资料 · " + it.tag, text: it.name, href });
+        }
+      });
+    });
+    S.ledger.opsCenter.cityGrids.forEach((g) => {
+      if ((g.city + g.power).toLowerCase().includes(term)) {
+        hits.push({ kind: "城市达人网格", text: g.city + " · " + g.power, nav: "ops" });
+      }
+    });
+    S.ledger.mediaCenter.channels.forEach((ch) => {
+      if ((ch.name + ch.handle + ch.progressText).toLowerCase().includes(term)) {
+        hits.push({ kind: "自媒体阵地", text: ch.name + " (" + ch.handle + ")", nav: "media" });
+      }
+    });
+
+    if (hits.length === 0) {
+      pop.innerHTML = `<div style="padding:10px;font-size:12px;color:var(--ink-3);text-align:center;">未找到包含「${esc(q)}」的条目</div>`;
+    } else {
+      pop.innerHTML = hits.slice(0, 8).map((h) => h.href
+        ? `<a class="sr-item" href="${esc(h.href)}" target="_blank" rel="noopener"><span class="sr-kind">${esc(h.kind)}</span>${esc(h.text)}</a>`
+        : `<button class="sr-item" data-sr-nav="${esc(h.nav)}" data-sr-key="${esc(h.triageKey || "")}"><span class="sr-kind">${esc(h.kind)}</span>${esc(h.text)}</button>`
+      ).join("");
+    }
+    pop.classList.add("open");
+  }
+
   function exportCsvBackup() {
     const L = S.ledger;
     const rows = [];
     const add = (arr) => rows.push(arr.map((x) => `"${String(x == null ? "" : x).replace(/"/g, '""')}"`).join(","));
-    add(["LUX EACH 北极星与运营总台真账本备份", "导出时间", nowStr()]);
+    add(["LUX EACH 运营总台真账本备份", "导出时间", nowStr()]);
     add(["北极星目标", L.northStar.sloganCn, L.northStar.positioning]);
     add([]);
     add(["【任务中心】"]);
@@ -621,7 +813,7 @@
     L.tasksCenter.reports.forEach((r) => add([r.time, r.actor, r.tag, r.title, r.summary]));
     add([]);
     add(["【四店三层定价与保本底账】"]);
-    add(["商品", "市场", "原价", "常态价", "早鸟价", "底线价", "扣25%达人后单套净赚(元)", "单笔广告保本上限"]);
+    add(["商品", "市场", "原价", "常态价", "早鸟价", "底线价", "扣25%达人净赚(元)", "广告保本上限"]);
     L.opsCenter.pricing.forEach((p) => add([p.item, p.site, p.orig, p.reg, p.earlyBird, p.floor, p.netAfter25CommCny, p.maxAdCpa]));
 
     const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
@@ -629,7 +821,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = `LUXEACH_运营总账备份_${nowStr().slice(0, 10)}.csv`;
     a.click();
-    toast("已导出 Excel 兼容账本 (.csv) 到本机");
+    toast("已导出全盘 Excel 兼容账本 (.csv)");
   }
 
   async function triggerSelfEvolve() {
@@ -658,29 +850,94 @@
 
   function switchNav(navKey) {
     S.activeNav = navKey;
-    document.querySelectorAll(".sb-item[data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === navKey));
+    document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === navKey));
     document.body.classList.remove("sb-open");
     renderAll();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function bindUi() {
-    document.querySelectorAll(".sb-item[data-nav]").forEach((btn) => {
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
       btn.addEventListener("click", () => switchNav(btn.dataset.nav));
     });
 
-    document.getElementById("btn-open-sb").addEventListener("click", () => {
-      document.body.classList.add("sb-open");
-    });
-    document.getElementById("sb-backdrop").addEventListener("click", () => {
-      document.body.classList.remove("sb-open");
-    });
+    document.getElementById("btn-open-sb").addEventListener("click", () => document.body.classList.add("sb-open"));
+    document.getElementById("sb-backdrop").addEventListener("click", () => document.body.classList.remove("sb-open"));
     document.getElementById("mob-wait-tag").addEventListener("click", () => switchNav("tasks"));
 
     document.getElementById("btn-export-csv").addEventListener("click", exportCsvBackup);
     document.getElementById("btn-self-evolve").addEventListener("click", triggerSelfEvolve);
 
+    // Global Search input & Cmd+K
+    const searchInput = document.getElementById("global-search");
+    const searchPop = document.getElementById("search-popover");
+    searchInput.addEventListener("input", (e) => runGlobalSearch(e.target.value));
+    searchPop.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-sr-nav]");
+      if (!btn) return;
+      if (btn.dataset.srKey) {
+        S.triageFilter = "pending";
+        S.selectedTriageKey = btn.dataset.srKey;
+      }
+      switchNav(btn.dataset.srNav);
+      searchInput.value = "";
+      searchPop.classList.remove("open");
+    });
+    document.addEventListener("click", (ev) => {
+      if (!ev.target.closest(".sb-search-wrap")) searchPop.classList.remove("open");
+    });
+
+    // Keyboard shortcuts (Linear speed: Cmd+K search, ArrowUp/Down navigate triage, Y confirm, 1/2/3 visual review)
+    document.addEventListener("keydown", async (ev) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        searchInput.focus();
+        return;
+      }
+      if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+      if (S.activeNav !== "tasks" || !S.selectedTriageKey) return;
+
+      const list = buildTriageItems(S.triageFilter);
+      const curIdx = list.findIndex((x) => x.key === S.selectedTriageKey);
+      if (curIdx < 0) return;
+
+      if (ev.key === "ArrowDown" && curIdx < list.length - 1) {
+        ev.preventDefault();
+        S.selectedTriageKey = list[curIdx + 1].key;
+        renderAll();
+      } else if (ev.key === "ArrowUp" && curIdx > 0) {
+        ev.preventDefault();
+        S.selectedTriageKey = list[curIdx - 1].key;
+        renderAll();
+      } else if (ev.key.toLowerCase() === "y" && list[curIdx].kind === "task" && list[curIdx].raw.status === "wait_confirm") {
+        const t = list[curIdx].raw;
+        t.status = "confirmed";
+        await saveDecision(`已确认开干：${t.title}`, `归属：${t.category}（${t.assignee}）`);
+      } else if (["1", "2", "3"].includes(ev.key) && list[curIdx].kind === "vis" && list[curIdx].raw.decision === 0) {
+        const v = list[curIdx].raw;
+        v.decision = Number(ev.key);
+        const w = v.decision === 1 ? "1 用（收录上架）" : (v.decision === 2 ? "2 留（保留备选）" : "3 删（淘汰重拍）");
+        await saveDecision(`审片完成 [${w}]：${v.title}`, `去向：${v.usage}`);
+      }
+    });
+
+    // Stage delegated actions
     document.getElementById("center-stage").addEventListener("click", async (ev) => {
+      const fBtn = ev.target.closest("[data-tfilter]");
+      if (fBtn) {
+        S.triageFilter = fBtn.dataset.tfilter;
+        S.selectedTriageKey = null;
+        renderAll();
+        return;
+      }
+
+      const selRow = ev.target.closest("[data-select-triage]");
+      if (selRow) {
+        S.selectedTriageKey = selRow.dataset.selectTriage;
+        renderAll();
+        return;
+      }
+
       const gotoBtn = ev.target.closest("[data-goto]");
       if (gotoBtn) {
         switchNav(gotoBtn.dataset.goto);
@@ -754,7 +1011,7 @@
       const btn = document.getElementById("auth-btn");
       errEl.style.display = "none";
       btn.disabled = true;
-      btn.textContent = "正在解锁云端账本...";
+      btn.textContent = "解锁云端账本中...";
       try {
         const pass = document.getElementById("auth-pass").value;
         const unlocked = await unlockVaultWithPass(pass);
@@ -769,7 +1026,7 @@
         errEl.style.display = "block";
       } finally {
         btn.disabled = false;
-        btn.textContent = "进入运营总台";
+        btn.textContent = "解锁进入";
       }
     });
   }
