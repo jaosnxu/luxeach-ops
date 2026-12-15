@@ -1,6 +1,7 @@
 .DS_Store
 data/
 tools/
+_历史留底_V1/
 __pycache__/
 *.pyc
 .local_server.pid

@@ -4,160 +4,89 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>LUX EACH° 全公司运营协作总后台 · ops.luxeach.com</title>
+  <title>LUX EACH° 运营总台 · 北极星与四大中心</title>
   <link rel="icon" type="image/png" href="assets/avatar.png" />
   <link rel="stylesheet" href="css/ops.css" />
 </head>
-<body data-view="desktop">
+<body>
 
-  <!-- ======================== 专属密码锁大门 (AES-256-GCM 加密仓) ======================== -->
+  <!-- 外网手机/异地访问仅 1 个极简口令框（本机电脑打开自动免密直进） -->
   <section id="auth-gate">
-    <div class="auth-card">
-      <div class="auth-top-tag">OPS.LUXEACH.COM · PRIVATE LEDGER</div>
-      <div>
-        <span class="brand-wordmark" style="font-size:20px;">LUX EACH<span class="deg">°</span></span>
-      </div>
-      <p class="auth-sub">全公司 7 大部门人机协作与云端加密真账本（电脑作战台 + 手机老板掌机双端同步）</p>
-
-      <div id="auth-error" class="auth-error">密码校验未通过，请核对工位账号与专属口令。</div>
-
-      <form id="login-form">
-        <div class="form-group">
-          <label class="form-label" for="login-email">选择登录席位（独立工位留痕）</label>
-          <select id="login-email" class="form-control"></select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="login-pass">工位专属密码锁</label>
-          <input id="login-pass" type="password" class="form-control" placeholder="请输入该席位专属密码" autocomplete="current-password" required />
-        </div>
-        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-secondary);">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input id="login-remember" type="checkbox" checked /> 在本设备保持登录态
-          </label>
-          <span class="mono" style="font-size:11px;color:var(--mint-dark);">AES-256-GCM 加密保护</span>
-        </div>
-        <button id="login-btn" type="submit" class="btn btn-primary btn-block">解锁并接入云端真账本</button>
+    <div class="auth-box">
+      <div><span class="wordmark" style="font-size:19px;">LUX EACH<span class="deg" style="color:var(--mint);">°</span></span></div>
+      <div style="font-size:13.5px;color:var(--ink-2);margin-top:8px;">全公司运营总台（北极星 + 四大中心）</div>
+      <form id="auth-form">
+        <input id="auth-pass" type="password" class="auth-input" placeholder="输入老板口令解锁云端账本" autocomplete="current-password" required />
+        <div id="auth-err" class="auth-err">口令不对，请重新输入</div>
+        <button id="auth-btn" type="submit" class="btn btn-dark" style="width:100%;padding:12px;">进入运营总台</button>
       </form>
-
-      <div class="auth-foot">
-        <span>35°C 热带体感科技品牌</span>
-        <span class="mono">SG · MY · OPS V1.0</span>
-      </div>
     </div>
   </section>
 
-  <!-- ======================== 已解锁主系统（电脑端 + 手机端双壳独立渲染） ======================== -->
-  <div id="app-root">
+  <!-- 主系统：头顶永远焊死北极星目标 + 底下极简 4 大中心 -->
+  <div id="app-shell">
 
-    <!-- 1. 电脑宽屏完整运营台 (#desktop-shell) -->
-    <div id="desktop-shell">
-      <aside class="desk-sidebar">
-        <div class="desk-brand-box">
-          <span class="brand-wordmark" style="font-size:15px;">LUX EACH<span class="deg">°</span></span>
-          <div class="desk-brand-sub">全公司 7 部门人机运营总台</div>
-        </div>
-
-        <div class="nav-section-title">老板总览与人机席位</div>
-        <ul class="nav-list" id="desk-nav-top">
-          <li class="nav-item active" data-tab="overview">
-            <span>老板总驾驶舱</span>
-            <span class="nav-count alert-red" id="badge-approvals">0</span>
-          </li>
-          <li class="nav-item" data-tab="workstations">
-            <span>7部人机工位与留痕</span>
-            <span class="nav-count" id="badge-seats">10</span>
-          </li>
-        </ul>
-
-        <div class="nav-section-title">7 大业务联动部门</div>
-        <ul class="nav-list" id="desk-nav-depts">
-          <li class="nav-item" data-tab="dept1">
-            <span>1 · 供应链与集运履约</span>
-            <span class="nav-count alert-red" id="badge-dept1">0</span>
-          </li>
-          <li class="nav-item" data-tab="dept2">
-            <span>2 · 内容与视觉生产部</span>
-            <span class="nav-count" id="badge-dept2">0</span>
-          </li>
-          <li class="nav-item" data-tab="dept3">
-            <span>3 · 品牌品宣与官网部</span>
-            <span class="nav-count alert-red" id="badge-dept3">0</span>
-          </li>
-          <li class="nav-item" data-tab="dept4">
-            <span>4 · 四店货架与客服部</span>
-            <span class="nav-count" id="badge-dept4">4店</span>
-          </li>
-          <li class="nav-item" data-tab="dept5">
-            <span>5 · 分城市活水达人部</span>
-            <span class="nav-count" id="badge-dept5">10城</span>
-          </li>
-          <li class="nav-item" data-tab="dept6">
-            <span>6 · 营销策划与投流部</span>
-            <span class="nav-count" id="badge-dept6">红绿灯</span>
-          </li>
-          <li class="nav-item" data-tab="dept7">
-            <span>7 · 财务总账与5大分析</span>
-            <span class="nav-count" id="badge-dept7">总账</span>
-          </li>
-        </ul>
-
-        <div class="sidebar-footer">
-          <div class="seat-pill" id="current-user-label">Jason · 老板总控室</div>
-          <div id="sync-status-sidebar" style="color:var(--green);font-weight:600;margin-bottom:8px;">云端真账本已连接</div>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm" id="btn-switch-mobile" style="flex:1;">手机掌机版</button>
-            <button class="btn btn-sm" id="btn-logout">锁屏退出</button>
+    <!-- 1. 永远置顶：全公司唯一北极星目标 -->
+    <header class="north-star-bar">
+      <div class="ns-inner">
+        <div class="ns-top-row">
+          <div class="ns-brand-group">
+            <span class="wordmark" style="font-size:15px;color:#fff;">LUX EACH<span class="deg">°</span></span>
+            <span class="ns-tag">全公司唯一北极星目标（所有任务只围着它转）</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="btn-self-evolve" class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.22);">立即自检更新</button>
+            <button id="btn-export-csv" class="btn btn-sm" style="background:transparent;color:#C8D8DC;border-color:rgba(255,255,255,0.18);">导 Excel 留底</button>
           </div>
         </div>
-      </aside>
 
-      <div class="desk-main">
-        <header class="desk-topbar">
-          <div class="topbar-left">
-            <span class="topbar-title" id="desk-page-title">老板总驾驶舱</span>
-            <span class="badge badge-mint" id="desk-stage-badge">冷启动实盘期 · 零虚构流水</span>
-          </div>
-          <div class="topbar-actions">
-            <span class="mono" style="font-size:12px;color:var(--ink-secondary);" id="desk-fx-label">汇率铁尺: 1 S$=¥5.40 | 1 RM=¥1.65</span>
-            <button class="btn btn-sm" id="btn-pull-cloud">刷新云端最新账</button>
-            <button class="btn btn-sm" id="btn-export-excel">一键导出全盘 Excel 账本</button>
-            <a class="btn btn-sm" href="https://luxeach.com" target="_blank" rel="noopener">查看正式官网 luxeach.com</a>
-          </div>
-        </header>
+        <div class="ns-headline" id="ns-headline">35°C 里的 0° 存在感（FEEL 0° IN 35°C）</div>
+        <div class="ns-sub" id="ns-sub">立住新马高溢价热带体感科技贴身品牌，绝不降格做低价白牌</div>
 
-        <main class="desk-content" id="desk-view-container"></main>
+        <div class="ns-metrics" id="ns-metrics"></div>
+      </div>
+    </header>
+
+    <!-- 2. 自我闭环 · 自我优化 · 自我更新实时状态条 -->
+    <div class="evolve-strip">
+      <div class="evolve-inner">
+        <div>
+          <span class="evolve-dot"></span>
+          <strong id="evolve-guard-text">自我闭环运行中：6/6 道防错门禁全绿</strong>
+          <span style="color:#9EB3B9;margin-left:8px;" id="evolve-time-text"></span>
+        </div>
+        <div class="mono" style="font-size:12px;color:#8FDDE0;" id="sync-badge-text">本机 + 云端加密账本实时同步</div>
       </div>
     </div>
 
-    <!-- 2. 手机竖屏老板随身掌机 (#mobile-shell —— 独立大字大卡片竖屏设计) -->
-    <div id="mobile-shell">
-      <div class="mob-frame">
-        <header class="mob-header">
-          <div>
-            <span class="brand-wordmark">LUX EACH<span class="deg">°</span></span>
-            <div class="mob-sync-tag" id="mob-sync-label">老板随身掌机 · 云端已同步</div>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm" id="btn-back-desktop" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.25);">电脑完整版</button>
-            <button class="btn btn-sm" id="btn-mob-logout" style="background:transparent;color:#DCE3E6;border-color:rgba(255,255,255,0.2);">锁屏</button>
-          </div>
-        </header>
-
-        <main class="mob-body" id="mob-view-container"></main>
-
-        <nav class="mob-tabbar" id="mob-tabbar">
-          <div class="mob-tab active" data-mobtab="cockpit">总控净利</div>
-          <div class="mob-tab" data-mobtab="decide">待我拍板<span class="mob-dot" id="mob-dot-decide">0</span></div>
-          <div class="mob-tab" data-mobtab="stores">四店库存</div>
-          <div class="mob-tab" data-mobtab="growth">达人投流</div>
-          <div class="mob-tab" data-mobtab="depts">7部巡检</div>
-        </nav>
-      </div>
+    <!-- 3. 极简 4 大中心导航（电脑顶栏 / 手机底栏拇指直点） -->
+    <div class="center-nav-wrap">
+      <nav class="center-nav" id="center-nav">
+        <button class="c-tab active" data-center="tasks">
+          <span>1 · 任务与汇报</span>
+          <span class="c-count" id="cnt-tasks">0</span>
+        </button>
+        <button class="c-tab" data-center="docs">
+          <span>2 · 资料与云盘</span>
+          <span class="c-count calm" id="cnt-docs">5柜</span>
+        </button>
+        <button class="c-tab" data-center="media">
+          <span>3 · 自媒体与内容</span>
+          <span class="c-count calm" id="cnt-media">官网+4号</span>
+        </button>
+        <button class="c-tab" data-center="ops">
+          <span>4 · 运营与数据分析</span>
+          <span class="c-count calm" id="cnt-ops">4店总账</span>
+        </button>
+      </nav>
     </div>
+
+    <!-- 4. 当前中心内容画布（零手工填表框） -->
+    <main class="main-wrap" id="center-stage"></main>
 
   </div>
 
-  <div id="toast-bar" class="toast-bar"></div>
+  <div id="toast" class="toast"></div>
 
   <script src="js/vault.js"></script>
   <script src="js/app.js"></script>
