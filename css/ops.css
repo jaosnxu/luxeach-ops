@@ -249,7 +249,8 @@ body.ready #app-shell { display: block; }
   color: #FFFFFF;
 }
 .c-tab.active .c-count.calm {
-  background: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.22);
+  color: #FFFFFF;
 }
 .c-count.calm {
   background: var(--surface-soft);
