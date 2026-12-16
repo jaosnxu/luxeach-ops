@@ -264,6 +264,14 @@
     document.getElementById("mob-wait-tag").textContent = pendingCount > 0 ? pendingCount + "待批" : "全清";
     document.getElementById("nav-cnt-reports").textContent = L.tasksCenter.reports.length;
 
+    const campEl = document.getElementById("nav-cnt-campaigns");
+    if (campEl) {
+      const waitCamps = (L.campaigns || []).filter((c) => c.status === "wait_confirm").length;
+      campEl.textContent = waitCamps > 0 ? waitCamps + "待确" : (L.campaigns || []).length + "场";
+      campEl.classList.toggle("alert", waitCamps > 0);
+      campEl.classList.toggle("ok", waitCamps === 0);
+    }
+
     const passCnt = (L.selfEvolution.guards || []).filter((g) => g.passed).length;
     const totCnt = (L.selfEvolution.guards || []).length || 6;
     document.getElementById("sb-guard-label").textContent = `自我闭环 ${passCnt}/${totCnt} 全绿`;
@@ -335,7 +343,12 @@
               <button class="btn btn-green btn-lg" data-act="confirm-task" data-id="${esc(t.id)}">确认开干</button>
               <button class="btn btn-lg" data-act="defer-task" data-id="${esc(t.id)}">暂缓</button>
               <span class="kbd-hint">快捷键: Y 确认 · ↑↓ 切换下一条</span>
-            ` : `<span class="pill ${t.status === "confirmed" ? "pill-green" : "pill-gray"}">${t.status === "confirmed" ? "老板已确认 · 推进中" : "已暂缓"}</span>`}
+            ` : `
+              <span class="pill ${t.status === "completed" ? "pill-green" : (t.status === "confirmed" ? "pill-cyan" : "pill-gray")}">${t.status === "completed" ? "已完工归档" : (t.status === "confirmed" ? "老板已确认 · 执行中" : "已暂缓")}</span>
+              ${t.status !== "completed" ? `<button class="btn btn-sm btn-green" data-act="complete-task" data-id="${esc(t.id)}">标为已完工</button>` : ""}
+              <button class="btn btn-sm" data-act="reopen-task" data-id="${esc(t.id)}">撤回重审</button>
+            `}
+            <button class="btn btn-sm mob-modal-close" data-close-mob-detail="1" style="margin-left:auto;">返回列表</button>
           </div>
         </div>
       `;
@@ -358,7 +371,11 @@
               <button class="btn btn-amber-soft btn-lg" data-act="decide-vis" data-id="${esc(v.id)}" data-val="2">2 留 · 保留备选</button>
               <button class="btn btn-red-soft btn-lg" data-act="decide-vis" data-id="${esc(v.id)}" data-val="3">3 删 · 淘汰重拍</button>
               <span class="kbd-hint">快捷键: 1 / 2 / 3</span>
-            ` : `<span class="pill pill-green">${decText}</span>`}
+            ` : `
+              <span class="pill pill-green">${decText}</span>
+              <button class="btn btn-sm" data-act="reopen-vis" data-id="${esc(v.id)}">重新审片</button>
+            `}
+            <button class="btn btn-sm mob-modal-close" data-close-mob-detail="1" style="margin-left:auto;">返回列表</button>
           </div>
         </div>
       `;
@@ -374,9 +391,78 @@
             </div>
             <span class="mono" style="font-size:11px;color:var(--ink-3);">左选 · 右批</span>
           </div>
+          <form class="quick-dispatch" id="form-quick-dispatch">
+            <input id="quick-task-input" type="text" placeholder="+ 老板一句话派活（如：问深圳中微知著商标报价）" required />
+            <button type="submit" class="btn btn-sm btn-primary">派活</button>
+          </form>
           <div>${listRows}</div>
         </section>
         <section class="triage-detail-pane">${detailHtml}</section>
+      </div>
+    `;
+  }
+
+  /* ======================== VIEW 1B: CAMPAIGNS END-TO-END LINKAGE ======================== */
+  function renderCampaignsView() {
+    const L = S.ledger;
+    const camps = L.campaigns || [];
+    const cards = camps.map((c) => {
+      const linkedTaskObjs = (c.linkedTasks || []).map((tid) => L.tasksCenter.tasks.find((t) => t.id === tid)).filter(Boolean);
+      const isConfirmed = c.status === "confirmed";
+      return `
+        <div class="card">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="mono" style="font-weight:700;color:var(--cyan-dark);">${esc(c.id)}</span>
+                <strong style="font-size:16px;">${esc(c.name)}</strong>
+                <span class="pill ${isConfirmed ? "pill-green" : "pill-amber"}"><span class="dot ${isConfirmed ? "dot-green" : "dot-amber"}"></span>${isConfirmed ? "老板已确认锁定" : "待老板确认方案"}</span>
+              </div>
+              <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">执行窗口：${esc(c.window)} ｜ 目标达人：${c.linkedCreatorsTarget} 人</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" data-copy-text="${esc(c.utmUrl)}">复制活动归因链接</button>
+              ${!isConfirmed ? `<button class="btn btn-sm btn-green" data-act="confirm-campaign" data-id="${esc(c.id)}">确认锁定本场活动</button>` : `<button class="btn btn-sm" data-act="pause-campaign" data-id="${esc(c.id)}">取消锁定</button>`}
+            </div>
+          </div>
+
+          <div style="font-size:13px;color:var(--ink);margin-bottom:6px;"><strong>北极星战役目标：</strong>${esc(c.goal)}</div>
+          <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px;"><strong>定价与机制铁尺：</strong>${esc(c.offerRule)}</div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${(c.linkedChannels || []).map((ch) => `<span class="pill pill-gray">${esc(ch)}</span>`).join("")}
+          </div>
+
+          <div style="padding:10px 12px;background:var(--canvas);border:1px solid var(--line);border-radius:8px;margin-bottom:10px;">
+            <div style="font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:6px;">关联前置任务确认状态（全链路打通）：</div>
+            ${linkedTaskObjs.map((t) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:3px 0;">
+                <span>${esc(t.title)}</span>
+                <span class="pill ${t.status === "confirmed" || t.status === "completed" ? "pill-green" : "pill-amber"}">${t.status === "completed" ? "已完工" : (t.status === "confirmed" ? "已确认执行中" : "待确认")}</span>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="funnel-grid">
+            <div class="funnel-step"><div class="funnel-lbl">官网活动归因点击</div><div class="funnel-num">${c.metrics.webClicks}</div><div class="funnel-note">UTM=${esc(c.id)}</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">已建联参与达人</div><div class="funnel-num">${c.metrics.creatorsContacted}</div><div class="funnel-note">目标 ${c.linkedCreatorsTarget} 人</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">上线挂车视频</div><div class="funnel-num">${c.metrics.videosLive}</div><div class="funnel-note">72h 自动复盘</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">活动关联实单</div><div class="funnel-num">${c.metrics.orders}</div><div class="funnel-note">四店汇总</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">单场扣除成本真净赚</div><div class="funnel-num" style="color:var(--green);">${fmtCny(c.metrics.netProfitCny)}</div><div class="funnel-note">全扣穿实盘数</div></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="stage-pad">
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">活动全链路确认与归因中心</h1>
+            <div class="view-sub">每场战役自动串联「前置任务确认 → 官网 UTM 归因链接 → 社媒发帖 → 达人寄样 → 四店出单真净赚」，一页拍板锁死</div>
+          </div>
+        </div>
+        ${cards}
       </div>
     `;
   }
@@ -541,14 +627,43 @@
 
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span class="pill pill-green"><span class="dot dot-green"></span>HTTPS 绿锁在线 · ${W.latencyMs}ms</span>
-              <strong>https://luxeach.com（零月租品牌背书门面）</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill pill-green"><span class="dot dot-green"></span>官网在线 · ${W.latencyMs}ms</span>
+              <span class="pill ${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.telemetryInstalled) ? "pill-cyan" : "pill-amber"}">无感埋点 luxeach-telemetry.js ${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.telemetryInstalled) ? "已生效" : "待刷新"}</span>
+              <strong>官方网站数据分析闭环（https://luxeach.com）</strong>
             </div>
-            <span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近巡检 ${esc(W.lastChecked)}</span>
+            <button class="btn btn-sm" data-copy-text="https://luxeach.com/?utm_source=social&utm_campaign=ACT-01">复制活动归因官网链</button>
           </div>
-          <div style="font-size:13px;color:var(--ink-2);">${esc(W.version)}</div>
-          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;">7 屏全生效：${esc(W.screensLive)}</div>
+          <div style="font-size:12.5px;color:var(--ink-2);">${esc((S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.note) || W.version)}</div>
+          <div class="funnel-grid">
+            <div class="funnel-step"><div class="funnel-lbl">官网总访客</div><div class="funnel-num">${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.totalVisits) || 0}</div><div class="funnel-note">SG ${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.sgVisits) || 0} · MY ${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.myVisits) || 0}</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">0° Lab 深度阅读</div><div class="funnel-num">${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.labEngaged) || 0}</div><div class="funnel-note">实拍实验停留触发</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">跳往 TikTok/Lazada 四店</div><div class="funnel-num">${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.storeJumps) || 0}</div><div class="funnel-note">官网背书转化核心数</div></div>
+            <div class="funnel-step"><div class="funnel-lbl">点击 pr@luxeach.com 合作</div><div class="funnel-num">${(S.ledger.websiteAnalytics && S.ledger.websiteAnalytics.funnel.prEmailClicks) || 0}</div><div class="funnel-note">达人/商务主动联系</div></div>
+          </div>
+        </div>
+
+        <div class="sec-h"><span>四大社交媒体号数据分析与 72h 自动复盘闭环</span><span class="mono" style="font-size:11.5px;color:var(--ink-3);">同步时间：${esc((S.ledger.socialAnalytics && S.ledger.socialAnalytics.lastSyncedAt) || S.ledger.meta.updatedAt)}</span></div>
+        <div class="card" style="padding:0;overflow:hidden;margin-bottom:14px;">
+          <div class="clean-table-wrap">
+            <table class="clean-table">
+              <thead><tr><th>平台与账号</th><th>已发内容</th><th>粉丝数</th><th>7日曝光</th><th>互动率</th><th>导流点击</th><th>评论意向线索</th><th>72h 自我优化结论</th></tr></thead>
+              <tbody>
+                ${((S.ledger.socialAnalytics && S.ledger.socialAnalytics.platforms) || []).map((sp) => `
+                  <tr>
+                    <td><strong>${esc(sp.name)}</strong><div class="mono" style="font-size:11.5px;color:var(--cyan-dark);">${esc(sp.handle)}</div></td>
+                    <td class="mono">${sp.postsLive} 贴${sp.highlightsLive ? " / " + sp.highlightsLive + "精选" : ""}</td>
+                    <td class="mono">${sp.followers}</td>
+                    <td class="mono">${sp.reach7d}</td>
+                    <td class="mono">${sp.engageRatePct}%</td>
+                    <td class="mono">${sp.webClicks}</td>
+                    <td class="mono">${sp.commentLeads}</td>
+                    <td style="font-size:12px;color:var(--ink-2);">${esc(sp.verdict72h)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="sec-h"><span>四大官方社媒阵地</span><span class="mono" style="font-size:12px;color:var(--ink-3);">公关邮箱 pr@luxeach.com 在线</span></div>
@@ -631,6 +746,30 @@
                 `).join("")}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <div class="sec-h"><span>达人联系与 pr@luxeach.com 邮件自动闭环跟单台</span><span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近实扫邮箱：${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.lastInboxScanAt) || S.ledger.meta.updatedAt)}</span></div>
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <span class="pill pill-green" style="margin-right:8px;"><span class="dot dot-green"></span>已接通邮箱自动读信</span>
+              <strong style="font-size:13.5px;">${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.emailChannel) || "pr@luxeach.com")}</strong>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" data-copy-text="Hi Creator, greetings from LUX EACH° (https://luxeach.com/?utm_source=creator&utm_campaign=ACT-01). We engineer 0° invisible comfort essentials for 35°C life in SG & MY. Would love to gift you our 5-Piece 30-Series Set + 25% TikTok Shop commission! Reply with your size (M-2XL / EU 40-45) & shipping address to pr@luxeach.com.">复制英文 25% 高佣邀约信</button>
+              <button class="btn btn-sm" data-copy-text="Hi! Just checking in from LUX EACH° PR Lab — tracking shows your 30-Series 5-Piece Gift Set arrived 7 days ago. Let us know when your clip & Spark Ads code are ready so we can boost your video!">复制 7 天逾期催片信</button>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:6px;">${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.latestInboxNote) || "")}</div>
+          <div class="funnel-grid">
+            ${((S.ledger.creatorOutreach && S.ledger.creatorOutreach.funnelSteps) || []).map((fs) => `
+              <div class="funnel-step">
+                <div class="funnel-lbl">${esc(fs.step)}</div>
+                <div class="funnel-num">${fs.count}</div>
+                <div class="funnel-note">${esc(fs.note)}</div>
+              </div>
+            `).join("")}
           </div>
         </div>
 
@@ -805,6 +944,7 @@
     const stage = document.getElementById("center-stage");
     if (S.activeNav === "tasks") stage.innerHTML = renderTasksView();
     else if (S.activeNav === "reports") stage.innerHTML = renderReportsView();
+    else if (S.activeNav === "campaigns") stage.innerHTML = renderCampaignsView();
     else if (S.activeNav === "docs") stage.innerHTML = renderDocsView();
     else if (S.activeNav === "media") stage.innerHTML = renderMediaView();
     else if (S.activeNav === "ops") stage.innerHTML = renderOpsView();
@@ -993,7 +1133,20 @@
       const selRow = ev.target.closest("[data-select-triage]");
       if (selRow) {
         S.selectedTriageKey = selRow.dataset.selectTriage;
+        if (window.innerWidth <= 820) document.body.classList.add("mob-detail-open");
         renderAll();
+        return;
+      }
+
+      if (ev.target.closest("[data-close-mob-detail]")) {
+        document.body.classList.remove("mob-detail-open");
+        return;
+      }
+
+      const copyBtn = ev.target.closest("[data-copy-text]");
+      if (copyBtn) {
+        navigator.clipboard?.writeText(copyBtn.dataset.copyText);
+        toast("已复制到剪贴板，可直接粘贴发送");
         return;
       }
 
@@ -1015,15 +1168,32 @@
       if (!actBtn) return;
       const act = actBtn.dataset.act;
 
-      if (act === "confirm-task" || act === "defer-task") {
+      if (act === "confirm-task" || act === "defer-task" || act === "complete-task" || act === "reopen-task") {
         const t = S.ledger.tasksCenter.tasks.find((x) => x.id === actBtn.dataset.id);
         if (!t) return;
-        const ok = act === "confirm-task";
-        t.status = ok ? "confirmed" : "deferred";
-        await saveDecision(
-          `${ok ? "已确认开干" : "已暂缓"}：${t.title}`,
-          `归属：${t.category}（执行：${t.assignee}）· 服务北极星：${t.whyNorthStar}`
-        );
+        if (act === "confirm-task") t.status = "confirmed";
+        else if (act === "defer-task") t.status = "deferred";
+        else if (act === "complete-task") t.status = "completed";
+        else t.status = "wait_confirm";
+        const labelMap = { "confirm-task": "已确认开干", "defer-task": "已暂缓", "complete-task": "已标为完工", "reopen-task": "已撤回重审" };
+        document.body.classList.remove("mob-detail-open");
+        await saveDecision(`${labelMap[act]}：${t.title}`, `归属：${t.category}（执行：${t.assignee}）`);
+      }
+
+      if (act === "reopen-vis") {
+        const v = S.ledger.tasksCenter.visualReviews.find((x) => x.id === actBtn.dataset.id);
+        if (!v) return;
+        v.decision = 0;
+        document.body.classList.remove("mob-detail-open");
+        await saveDecision(`重新审片：${v.title}`, `已移回待拍板审片队列`);
+      }
+
+      if (act === "confirm-campaign" || act === "pause-campaign") {
+        const c = (S.ledger.campaigns || []).find((x) => x.id === actBtn.dataset.id);
+        if (!c) return;
+        const ok = act === "confirm-campaign";
+        c.status = ok ? "confirmed" : "wait_confirm";
+        await saveDecision(`${ok ? "已确认锁定活动方案" : "已取消锁定活动"}：${c.name}`, `归因链接：${c.utmUrl} ｜ 目标：${c.goal}`);
       }
 
       if (act === "decide-vis") {
@@ -1032,7 +1202,34 @@
         const val = Number(actBtn.dataset.val);
         v.decision = val;
         const word = val === 1 ? "1 用（收录上架）" : (val === 2 ? "2 留（保留备选）" : "3 删（淘汰重拍）");
+        document.body.classList.remove("mob-detail-open");
         await saveDecision(`审片完成 [${word}]：${v.title}`, `投放去向：${v.usage}`);
+      }
+    });
+
+    // Boss 1-line Quick Task Dispatch submit
+    document.getElementById("center-stage").addEventListener("submit", async (ev) => {
+      if (ev.target && ev.target.id === "form-quick-dispatch") {
+        ev.preventDefault();
+        const input = document.getElementById("quick-task-input");
+        const title = (input.value || "").trim();
+        if (!title) return;
+        const newTask = {
+          id: "TSK-" + Date.now().toString().slice(-3),
+          urgency: "amber",
+          category: "老板直派",
+          assignee: "阿万 · 总控执行",
+          title,
+          whyNorthStar: "老板直派指令，优先保障北极星目标推进",
+          detail: "由老板在运营总台一句话直派，阿万收到后立即跟进并在汇报中心交账。",
+          budgetCny: 0,
+          status: "wait_confirm"
+        };
+        S.ledger.tasksCenter.tasks.unshift(newTask);
+        S.triageFilter = "pending";
+        S.selectedTriageKey = "task:" + newTask.id;
+        input.value = "";
+        await saveDecision(`老板新派任务：${title}`, "已同步写入本机与云端真账本待确认执行");
       }
     });
   }
