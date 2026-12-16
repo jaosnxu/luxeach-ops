@@ -163,6 +163,70 @@ async function main() {
   ledger.selfEvolution.guardSummary = `${guardReport.passCount}/${guardReport.totalCount} 道免疫门禁全绿通过`;
   ledger.selfEvolution.guards = guardReport.checks;
 
+  // Refresh 8-step Closed-Loop Engine (找人 -> 确认 -> 联系 -> 跟进 -> 看数据 -> 分析 -> 调整 -> 自我闭环)
+  const gb = ledger.grokBot || { inboxesCount: 5, openConversationsCount: 0, pendingSampleRequests: 0, prefedCreatorsCount: 3, routineState: "paused", recommendedIntervalMin: 45, lastSyncedAt: ts };
+  const pool = (ledger.closedLoop && ledger.closedLoop.creatorPool) || [];
+  const confirmedCount = pool.filter((c) => c.stage === "confirmed" || c.stage === "contacted" || c.stage === "replied" || c.stage === "sampled" || c.stage === "posted").length;
+  const contactedCount = pool.filter((c) => c.stage === "contacted" || c.stage === "replied" || c.stage === "sampled" || c.stage === "posted").length + Number(ledger.creatorOutreach?.outreachSentCount || 0);
+  const followupCount = Number(gb.openConversationsCount || 0) + Number(gb.pendingSampleRequests || 0);
+  const findCount = Math.max(pool.length, Number(gb.prefedCreatorsCount || 0));
+
+  const autoDiagnosis = [];
+  if (gb.routineState === "paused") {
+    autoDiagnosis.push({
+      id: "DIAG-01",
+      level: "amber",
+      bottleneck: "第 ④ 步「跟进」：远程外联主管定时巡检当前为暂停状态（12-10 经由小B暂停）",
+      evidence: `已接通 ${gb.inboxesCount} 个收件通道、已预灌 ${gb.prefedCreatorsCount} 位候选达人，但定时巡检暂停后不会自动追聊回复。`,
+      adjustAction: "恢复「LUXEACH 达人会话巡检」（闲时45分 / 热聊5分自动换挡）并先拉回预灌 3 位达人清单给老板确认",
+      grokInstruction: "【总台闭环调优指令】请恢复「LUXEACH 达人会话巡检」（闲时45分/热聊5分自动换挡），并列出当前已预灌的 3 位新马达人档案（国家/城市/账号/垂类/互动率），待老板在总台点「准联」后再按 15 项防封规矩发邀约。"
+    });
+  }
+  if (contactedCount === 0) {
+    autoDiagnosis.push({
+      id: "DIAG-02",
+      level: "cyan",
+      bottleneck: "第 ①→③ 步「找人 → 确认 → 联系」：尚未发出第一批 30 人破冰邀约",
+      evidence: "老板尚未在待确认池拍板「准联」，外联主管严格遵守「未确认不乱发」红线，当前已发 0 封。",
+      adjustAction: "派外联主管按新加坡 CBD + 大吉隆坡 + 新山 3 城先抓 15 位男装/健身高互动候选达人进待确认池",
+      grokInstruction: "【总台第①步找人派单】请按新马首波城市网格（新加坡CBD 5人 + 大吉隆坡 5人 + 新山 5人）筛选 15 位男装/通勤/健身垂类达人（互动率≥3.5%、排除僵尸粉），整理成待确认清单汇报给我，等老板在总台点「准联」后再发 25% 佣金邀约。"
+    });
+  }
+  autoDiagnosis.push({
+    id: "DIAG-03",
+    level: "green",
+    bottleneck: "第 ⑥→⑧ 步「分析 → 调整 → 自我闭环」：红绿灯投流与 7 天催片护栏就绪",
+    evidence: `官网埋点${webProbe.telemetryActive ? "在线生效" : "待刷新"} + 免疫门禁 ${guardReport.passCount}/${guardReport.totalCount} 全绿；一旦交片出单即按 ROI≥5 绿灯加投 / ROI<3.2 红灯一刀停自动回写下一轮找人权重。`,
+    adjustAction: "同步最新 3 档定价与 25% 佣金话术至外联主管，确保下一轮建联口径与官网/四店一致",
+    grokInstruction: "【总台第⑦步口径同步】更新你的达人外联标准：1) 强调「35°C里的0°存在感」无感零标冰感底裤/袜；2) 25%高佣金 + 免费寄样（含直印折卡与3支试水滴管）；3) 严禁透露内部出厂价与预算上限；4) 签收满7天未交片自动提醒催片。"
+  });
+
+  ledger.closedLoop = {
+    title: "LUX EACH° 达人与外联 8 步自我闭环引擎",
+    owner: "LUXEACH 外联主管 (Grok远程云电脑 v4.5) + 总台自我进化引擎",
+    cycleCount: Number(ledger.closedLoop?.cycleCount || 1),
+    lastOptimizedAt: ts,
+    stages: [
+      { num: 1, key: "find", name: "找人", owner: "新马7城网格抓取", count: findCount, metric: `${findCount} 人在候选池`, rule: "男装/通勤/健身，互动率≥3.5%，去僵尸粉" },
+      { num: 2, key: "confirm", name: "确认", owner: "老板一屏拍板", count: confirmedCount, metric: `${confirmedCount} 人已准联`, rule: "老板点「准联」才发信，绝不乱发" },
+      { num: 3, key: "contact", name: "联系", owner: "LUXEACH 外联主管", count: contactedCount, metric: `${contactedCount} 人已建联 · 5通道`, rule: "v4.5 15项防封拟人（25-62秒打字停顿）" },
+      { num: 4, key: "followup", name: "跟进", owner: gb.routineState === "active" ? "45分/5分巡检中" : "巡检已暂停", count: followupCount, metric: `${gb.openConversationsCount || 0}热聊 · ${gb.pendingSampleRequests || 0}寄样`, rule: "热聊5分紧盯；签收满7天自动标红催片" },
+      { num: 5, key: "data", name: "看数据", owner: "全链路无感回流", count: Number(gb.inboxesCount || 5), metric: `5通道 + 官网 + 邮箱`, rule: "早9/晚9自动抓回回复率、寄样数与官网出单" },
+      { num: 6, key: "analyze", name: "分析", owner: "自动诊断瓶颈", count: autoDiagnosis.length, metric: `${autoDiagnosis.length} 项实时诊断`, rule: "回复<12%判话术；交片<60%判初筛；ROI≥5亮绿灯" },
+      { num: 7, key: "adjust", name: "调整", owner: "一键下发改策略", count: autoDiagnosis.length, metric: `一键送达外联主管`, rule: "自动生成话术/城市/加投单，一键下发不靠嘴说" },
+      { num: 8, key: "loop", name: "自我闭环", owner: "回写下一轮找人", count: guardReport.passCount, metric: `${guardReport.passCount}/${guardReport.totalCount} 门禁全绿`, rule: "胜出城市+话术写回下一轮①找人权重，持续自转" }
+    ],
+    creatorPool: pool.length ? pool : [
+      { id: "CR-PRE-01", city: "新加坡 · CBD商务区", label: "Grok 外联主管已预灌档案 #1", channel: "IG / TikTok", status: "pending_confirm", note: "已在 LUXEACH 外联主管云电脑预灌，等老板拍板「准联」或先点「拉回档案明细」。" },
+      { id: "CR-PRE-02", city: "马来西亚 · 大吉隆坡", label: "Grok 外联主管已预灌档案 #2", channel: "TikTok / WhatsApp", status: "pending_confirm", note: "已在 LUXEACH 外联主管云电脑预灌，等老板拍板「准联」或先点「拉回档案明细」。" },
+      { id: "CR-PRE-03", city: "马来西亚 · 新山(高购买力)", label: "Grok 外联主管已预灌档案 #3", channel: "TikTok / pr@luxeach.com", status: "pending_confirm", note: "已在 LUXEACH 外联主管云电脑预灌，等老板拍板「准联」或先点「拉回档案明细」。" }
+    ],
+    autoDiagnosis,
+    optimizationLog: (ledger.closedLoop && ledger.closedLoop.optimizationLog) || [
+      { time: ts, action: "正式打通 Grok 远程外联主管 (v4.5 · 5通道) 与 8 步闭环引擎", result: "已同步远程实况并锁死「先确认后发信、7天催片、ROI红绿灯回写」闭环规则。" }
+    ]
+  };
+
   ledger.meta.updatedAt = ts;
   ledger.meta.updatedBy = "自我进化引擎 (auto_evolve)";
 

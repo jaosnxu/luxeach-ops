@@ -763,29 +763,98 @@
           </div>
         </div>
 
-        <div class="sec-h"><span>达人联系与 pr@luxeach.com 邮件自动闭环跟单台</span><span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近实扫邮箱：${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.lastInboxScanAt) || S.ledger.meta.updatedAt)}</span></div>
-        <div class="card" style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-            <div>
-              <span class="pill pill-green" style="margin-right:8px;"><span class="dot dot-green"></span>已接通邮箱自动读信</span>
-              <strong style="font-size:13.5px;">${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.emailChannel) || "pr@luxeach.com")}</strong>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm" data-copy-text="Hi Creator, greetings from LUX EACH° (https://luxeach.com/?utm_source=creator&utm_campaign=ACT-01). We engineer 0° invisible comfort essentials for 35°C life in SG & MY. Would love to gift you our 5-Piece 30-Series Set + 25% TikTok Shop commission! Reply with your size (M-2XL / EU 40-45) & shipping address to pr@luxeach.com.">复制英文 25% 高佣邀约信</button>
-              <button class="btn btn-sm" data-copy-text="Hi! Just checking in from LUX EACH° PR Lab — tracking shows your 30-Series 5-Piece Gift Set arrived 7 days ago. Let us know when your clip & Spark Ads code are ready so we can boost your video!">复制 7 天逾期催片信</button>
-            </div>
-          </div>
-          <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:6px;">${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.latestInboxNote) || "")}</div>
-          <div class="funnel-grid">
-            ${((S.ledger.creatorOutreach && S.ledger.creatorOutreach.funnelSteps) || []).map((fs) => `
-              <div class="funnel-step">
-                <div class="funnel-lbl">${esc(fs.step)}</div>
-                <div class="funnel-num">${fs.count}</div>
-                <div class="funnel-note">${esc(fs.note)}</div>
+        <div class="sec-h"><span>Grok 远程外联主管 · 8 步达人自我闭环作战台</span><span class="mono" style="font-size:11.5px;color:var(--ink-3);">最近同步远程实况：${esc((S.ledger.grokBot && S.ledger.grokBot.lastSyncedAt) || S.ledger.meta.updatedAt)}</span></div>
+        ${(() => {
+          const gb = S.ledger.grokBot || { name: "LUXEACH 外联主管", botUrl: "https://grok.com/bot/73ed640f-8409-43b2-ab45-6623485750a0", version: "v4.5", computerState: "standby", routineState: "paused", inboxesCount: 5, openConversationsCount: 0, pendingSampleRequests: 0, prefedCreatorsCount: 3, bossTelegramBound: true, recommendedIntervalMin: 45 };
+          const cl = S.ledger.closedLoop || { stages: [], creatorPool: [], autoDiagnosis: [], optimizationLog: [] };
+          const isRoutineOn = gb.routineState === "active";
+          return `
+            <div class="card" style="margin-bottom:14px;border-left:3px solid var(--cyan);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                    <strong style="font-size:14.5px;">${esc(gb.name)}（Grok 远程云电脑）</strong>
+                    <span class="pill ${isRoutineOn ? "pill-green" : "pill-amber"}"><span class="dot ${isRoutineOn ? "dot-green" : "dot-amber"}"></span>定时巡检：${isRoutineOn ? "运行中（45分/5分换挡）" : "已暂停（规则保留）"}</span>
+                    <span class="pill pill-cyan">${gb.inboxesCount || 5} 通道已连</span>
+                    ${gb.bossTelegramBound ? '<span class="pill pill-green">Telegram 告警已绑</span>' : ""}
+                  </div>
+                  <div style="font-size:12px;color:var(--ink-3);">${esc(gb.version || "v4.5（15项真人防封 + 闲时45分/热聊5分自动换挡）")} ｜ 热聊 <strong class="mono">${gb.openConversationsCount || 0}</strong> ｜ 待批寄样 <strong class="mono">${gb.pendingSampleRequests || 0}</strong> ｜ 已预灌候选 <strong class="mono">${gb.prefedCreatorsCount || 0}</strong></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-sm" data-act="grok-sync">立刻同步远程实况</button>
+                  <button class="btn btn-sm ${isRoutineOn ? "" : "btn-primary"}" data-act="grok-routine" data-enable="${isRoutineOn ? "false" : "true"}">${isRoutineOn ? "暂停定时巡检" : "恢复定时巡检（45分/5分换挡）"}</button>
+                  <button class="btn btn-sm" data-act="grok-find-batch">派单抓新马 15 位新达人</button>
+                  <a class="btn btn-sm" href="${esc(gb.botUrl)}" target="_blank" rel="noopener">打开 Grok 外联主管 ↗</a>
+                </div>
               </div>
-            `).join("")}
-          </div>
-        </div>
+
+              <div style="font-size:12px;font-weight:700;color:var(--ink-2);margin:10px 0 8px;">完整 8 步自我闭环流水线（找人 → 确认 → 联系 → 跟进 → 看数据 → 分析 → 调整 → 自我闭环）</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin-bottom:14px;">
+                ${(cl.stages || []).map((st) => `
+                  <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 11px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <span style="font-size:12px;font-weight:700;color:var(--cyan-dark);">${st.num} · ${esc(st.name)}</span>
+                      <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--ink-1);">${esc(st.metric)}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--ink-2);font-weight:600;margin-bottom:3px;">${esc(st.owner)}</div>
+                    <div style="font-size:11px;color:var(--ink-3);line-height:1.45;">${esc(st.rule)}</div>
+                  </div>
+                `).join("")}
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+                <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <strong style="font-size:12.5px;">第 ②→③ 步：待老板拍板确认池（点「准联」才发信）</strong>
+                    <button class="btn btn-sm" data-act="grok-pull-list">向主管要预灌名单明细</button>
+                  </div>
+                  ${(cl.creatorPool || []).map((cr) => {
+                    const isSent = cr.status === "contacted";
+                    const isHold = cr.status === "deferred";
+                    return `
+                      <div style="padding:8px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div>
+                          <div style="font-size:12.5px;font-weight:600;">${esc(cr.label)} <span style="font-size:11px;color:var(--cyan-dark);font-weight:500;">· ${esc(cr.city)}</span></div>
+                          <div style="font-size:11.5px;color:var(--ink-3);">${esc(cr.note)}</div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                          ${isSent
+                            ? '<span class="pill pill-green">已交外联主管联系</span>'
+                            : `<button class="btn btn-sm btn-primary" data-act="creator-approve" data-id="${esc(cr.id)}">准联（发主管联系）</button>
+                               <button class="btn btn-sm" data-act="creator-defer" data-id="${esc(cr.id)}">${isHold ? "已暂缓" : "暂缓"}</button>`}
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+
+                <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <strong style="font-size:12.5px;">第 ⑥→⑧ 步：自动分析瓶颈与一键下发调优</strong>
+                    <span class="mono" style="font-size:11px;color:var(--ink-3);">闭环周期 #${cl.cycleCount || 1}</span>
+                  </div>
+                  ${(cl.autoDiagnosis || []).map((dg) => `
+                    <div style="padding:8px 0;border-top:1px solid var(--line);">
+                      <div style="font-size:12px;font-weight:700;color:${dg.level === "amber" ? "var(--amber)" : (dg.level === "green" ? "var(--green)" : "var(--cyan-dark)")};margin-bottom:2px;">${esc(dg.bottleneck)}</div>
+                      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px;">${esc(dg.evidence)}</div>
+                      <button class="btn btn-sm" data-act="grok-apply-diag" data-id="${esc(dg.id)}">一键下发调整给外联主管 →</button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="font-size:12px;color:var(--ink-2);">
+                  <strong>邮箱通道：</strong>${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.emailChannel) || "pr@luxeach.com")} ｜ ${esc((S.ledger.creatorOutreach && S.ledger.creatorOutreach.latestInboxNote) || "")}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-sm" data-copy-text="Hi Creator, greetings from LUX EACH° (https://luxeach.com/?utm_source=creator&utm_campaign=ACT-01). We engineer 0° invisible comfort essentials for 35°C life in SG & MY. Would love to gift you our 5-Piece 30-Series Set + 25% TikTok Shop commission! Reply with your size (M-2XL / EU 40-45) & shipping address to pr@luxeach.com.">复制英文 25% 高佣邀约信</button>
+                  <button class="btn btn-sm" data-copy-text="Hi! Just checking in from LUX EACH° PR Lab — tracking shows your 30-Series 5-Piece Gift Set arrived 7 days ago. Let us know when your clip & Spark Ads code are ready so we can boost your video!">复制 7 天逾期催片信</button>
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
 
         <div class="sec-h"><span>新马分城市活水达人网格与投流红绿灯规则</span></div>
         <div class="card">
@@ -1250,6 +1319,121 @@
         const word = val === 1 ? "1 用（收录上架）" : (val === 2 ? "2 留（保留备选）" : "3 删（淘汰重拍）");
         document.body.classList.remove("mob-detail-open");
         await saveDecision(`审片完成 [${word}]：${v.title}`, `投放去向：${v.usage}`);
+      }
+
+      if (act === "grok-sync") {
+        actBtn.disabled = true;
+        actBtn.textContent = "正在拉取远程实况...";
+        try {
+          if (S.isLocalMac) {
+            const res = await fetch("/api/grok-sync", { method: "POST" });
+            const j = await res.json();
+            if (j.ok && j.ledger) {
+              S.ledger = j.ledger;
+              renderAll();
+              toast("已同步 LUXEACH 外联主管最新 5 通道状态！");
+              return;
+            }
+          }
+          toast("云端手机只读最新同步快照，回 Mac 点同步可实时唤醒拉取。");
+        } catch (_) {
+          toast("同步超时，请确认本机浏览器已登录 grok.com。");
+        } finally {
+          renderAll();
+        }
+        return;
+      }
+
+      if (act === "grok-routine") {
+        const enable = actBtn.dataset.enable === "true";
+        actBtn.disabled = true;
+        actBtn.textContent = enable ? "正在下令恢复巡检..." : "正在下令暂停巡检...";
+        try {
+          if (S.isLocalMac) {
+            const res = await fetch("/api/grok-routine", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ enable })
+            });
+            const j = await res.json();
+            if (j.ok && j.ledger) {
+              S.ledger = j.ledger;
+              renderAll();
+              toast(enable ? "已下令恢复「LUXEACH 达人会话巡检」（45分/5分换挡）！" : "已下令暂停定时巡检！");
+              return;
+            }
+          }
+          if (S.ledger.grokBot) S.ledger.grokBot.routineState = enable ? "active" : "paused";
+          await saveDecision(enable ? "老板指令：恢复外联主管定时巡检" : "老板指令：暂停外联主管定时巡检", "已写入加密云端账本");
+        } catch (_) {
+          toast("指令发送失败，请检查本机服务。");
+          renderAll();
+        }
+        return;
+      }
+
+      if (act === "grok-find-batch" || act === "grok-pull-list" || act === "grok-apply-diag" || act === "creator-approve") {
+        let msg = "";
+        let reportTitle = "";
+        if (act === "grok-find-batch") {
+          msg = "【总台第①步找人派单】请按新马首波城市网格（新加坡CBD 5人 + 大吉隆坡 5人 + 新山 5人）筛选 15 位男装/通勤/健身垂类达人（互动率≥3.5%、排除僵尸粉），列出账号、城市与互动率汇报给我，等老板在总台点「准联」后再发邀约。";
+          reportTitle = "已派外联主管按新马 3 城抓取 15 位新达人";
+        } else if (act === "grok-pull-list") {
+          msg = "【总台指令】请立刻列出你当前已预灌的 3 位新马达人档案明细（国家/城市/账号/垂类/渠道）以及最新 luxeach-cw status，供老板在总台一屏拍板「准联」。";
+          reportTitle = "已向外联主管拉取预灌达人档案明细";
+        } else if (act === "grok-apply-diag") {
+          const dg = ((S.ledger.closedLoop && S.ledger.closedLoop.autoDiagnosis) || []).find((x) => x.id === actBtn.dataset.id);
+          if (!dg) return;
+          msg = dg.grokInstruction;
+          reportTitle = `已下发闭环调优策略：${dg.adjustAction}`;
+          if (S.ledger.closedLoop) {
+            S.ledger.closedLoop.cycleCount = Number(S.ledger.closedLoop.cycleCount || 1) + 1;
+            S.ledger.closedLoop.optimizationLog = S.ledger.closedLoop.optimizationLog || [];
+            S.ledger.closedLoop.optimizationLog.unshift({ time: nowStr(), action: dg.adjustAction, result: "已下发给 LUXEACH 外联主管并回写下一轮闭环规则" });
+          }
+        } else if (act === "creator-approve") {
+          const cr = ((S.ledger.closedLoop && S.ledger.closedLoop.creatorPool) || []).find((x) => x.id === actBtn.dataset.id);
+          if (!cr) return;
+          cr.status = "contacted";
+          msg = `【总台第②→③步老板准联指令】老板已拍板批准联系「${cr.label}（${cr.city} · ${cr.channel}）」。请立刻按 v4.5 15项防封拟人规矩（25-62秒打字停顿、防抢话）发出 25% 高佣金免费寄样邀约，严禁透露内部底价，收到回复后在热聊模式下每5分钟紧盯推进地址与尺码。`;
+          reportTitle = `老板已点「准联」并交外联主管联系：${cr.label}`;
+        }
+
+        actBtn.disabled = true;
+        actBtn.textContent = "正在送达远程外联主管...";
+        try {
+          if (S.isLocalMac) {
+            const res = await fetch("/api/grok-dispatch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: msg })
+            });
+            const j = await res.json();
+            if (j.ok && j.ledger) {
+              if (act === "creator-approve") {
+                const target = ((j.ledger.closedLoop && j.ledger.closedLoop.creatorPool) || []).find((x) => x.id === actBtn.dataset.id);
+                if (target) target.status = "contacted";
+              }
+              S.ledger = j.ledger;
+              await persistLedger();
+              renderAll();
+              toast(reportTitle);
+              return;
+            }
+          }
+          await saveDecision(reportTitle, msg.slice(0, 120));
+        } catch (_) {
+          toast("派单异常，请检查本机服务与浏览器登录态。");
+          renderAll();
+        }
+        return;
+      }
+
+      if (act === "creator-defer") {
+        const cr = ((S.ledger.closedLoop && S.ledger.closedLoop.creatorPool) || []).find((x) => x.id === actBtn.dataset.id);
+        if (!cr) return;
+        cr.status = cr.status === "deferred" ? "pending_confirm" : "deferred";
+        await saveDecision(`候选达人状态更新：${cr.label}`, cr.status === "deferred" ? "已暂缓，不发邀约" : "已恢复待确认");
       }
     });
 

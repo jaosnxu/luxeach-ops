@@ -116,12 +116,62 @@ class OpsHandler(SimpleHTTPRequestHandler):
                 cwd=str(BASE_DIR),
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=55,
             )
             if proc.returncode != 0:
                 return self._send_json(500, {"ok": False, "error": proc.stderr.strip()})
             data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
             return self._send_json(200, {"ok": True, "ledger": data, "dispatch": json.loads(proc.stdout.strip())})
+
+        if parsed.path == "/api/grok-sync":
+            bridge_js = BASE_DIR / "grok_bot_bridge.mjs"
+            proc = subprocess.run(
+                ["node", str(bridge_js), "--action", "status"],
+                cwd=str(BASE_DIR),
+                capture_output=True,
+                text=True,
+                timeout=55,
+            )
+            if proc.returncode != 0:
+                return self._send_json(500, {"ok": False, "error": proc.stderr.strip()})
+            data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
+            return self._send_json(200, {"ok": True, "ledger": data, "bridge": json.loads(proc.stdout.strip())})
+
+        if parsed.path == "/api/grok-dispatch":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length).decode("utf-8")
+            payload = json.loads(body)
+            msg = str(payload.get("message") or "").strip()
+            task_id = str(payload.get("taskId") or "").strip()
+            if not msg:
+                return self._send_json(400, {"ok": False, "error": "missing_message"})
+            bridge_js = BASE_DIR / "grok_bot_bridge.mjs"
+            cmd = ["node", str(bridge_js), "--action", "dispatch", "--message", msg]
+            if task_id:
+                cmd += ["--task-id", task_id]
+            proc = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, timeout=55)
+            if proc.returncode != 0:
+                return self._send_json(500, {"ok": False, "error": proc.stderr.strip()})
+            data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
+            return self._send_json(200, {"ok": True, "ledger": data, "bridge": json.loads(proc.stdout.strip())})
+
+        if parsed.path == "/api/grok-routine":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length).decode("utf-8")
+            payload = json.loads(body)
+            enable = "true" if payload.get("enable") else "false"
+            bridge_js = BASE_DIR / "grok_bot_bridge.mjs"
+            proc = subprocess.run(
+                ["node", str(bridge_js), "--action", "toggle-routine", "--enable", enable],
+                cwd=str(BASE_DIR),
+                capture_output=True,
+                text=True,
+                timeout=55,
+            )
+            if proc.returncode != 0:
+                return self._send_json(500, {"ok": False, "error": proc.stderr.strip()})
+            data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
+            return self._send_json(200, {"ok": True, "ledger": data, "bridge": json.loads(proc.stdout.strip())})
 
         return self._send_json(404, {"ok": False, "error": "unknown_endpoint"})
 

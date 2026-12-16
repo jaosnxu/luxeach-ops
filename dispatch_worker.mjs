@@ -8,7 +8,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -132,19 +132,44 @@ async function main() {
   if (!task) throw new Error("Task not found: " + taskId);
 
   const ts = nowStr();
-  const wakeRes = args["dry-run"] ? { woke: false, reason: "dry_run" } : await wakeAntigravityWorker(task);
+  const chText = `${task.channel || ""} ${task.assignee || ""} ${task.title || ""}`;
+  const isOverseasGrokTask = /Grok|外联主管|达人|pr@luxeach|海外|邀约|催片/.test(chText);
+
+  let wakeRes;
+  if (args["dry-run"]) {
+    wakeRes = { woke: false, reason: "dry_run" };
+  } else if (isOverseasGrokTask) {
+    const grokMsg = [
+      `【来自 LUX EACH° 运营总台正式派单 · ${task.id}】`,
+      `任务：${task.title}`,
+      `目标：${task.whyNorthStar || "推进新马达人 8 步闭环"}`,
+      `要求：${task.detail || "按 v4.5 15项防封拟人规矩执行，严禁透露内部底价，执行后汇报最新 luxeach-cw status 与结果明细。"}`
+    ].join("\n");
+    const br = spawnSync("node", [path.join(__dirname, "grok_bot_bridge.mjs"), "--action", "dispatch", "--task-id", task.id, "--message", grokMsg], {
+      cwd: __dirname,
+      encoding: "utf8",
+      timeout: 50000
+    });
+    let parsed = null;
+    try { parsed = JSON.parse((br.stdout || "").trim().split("\n").pop()); } catch (_) {}
+    wakeRes = parsed && parsed.ok
+      ? { woke: true, convId: "Grok远程云电脑 · LUXEACH外联主管", engine: "grok_bot" }
+      : { woke: false, reason: "grok_bridge_err", engine: "grok_bot" };
+  } else {
+    wakeRes = await wakeAntigravityWorker(task);
+  }
 
   task.status = "confirmed";
   task.execution = {
     state: wakeRes.woke ? "running" : "queued",
-    channel: task.channel || "Jason 助理 · 桌面微信",
-    modelTier: "轻快执行档 (flash)",
+    channel: isOverseasGrokTask ? "LUXEACH 外联主管 (Grok远程云电脑 v4.5)" : (task.channel || "Jason 助理 · 桌面微信"),
+    modelTier: isOverseasGrokTask ? "Grok 远程外联云电脑" : "轻快执行档 (flash)",
     workerConvId: wakeRes.convId || "",
     startedAt: ts,
     steps: [
-      `${ts} 老板点「确认开干」，总台生成真实执行工单（通道：${task.channel || "Jason 助理 · 桌面微信"}）`,
+      `${ts} 老板点「确认开干」，总台生成真实执行工单（通道：${isOverseasGrokTask ? "LUXEACH 外联主管 (Grok远程云电脑)" : (task.channel || "Jason 助理 · 桌面微信")}）`,
       wakeRes.woke
-        ? `${ts} 已自动唤醒轻快档执行智能体接单开干（工单会话：${wakeRes.convId}），干完自动回写「汇报中心」`
+        ? `${ts} 已真实送达执行方开干（${wakeRes.convId}），干完自动回写「汇报中心」`
         : `${ts} 工单已入本机执行队列（待主窗/助手拉起执行：${wakeRes.reason}）`
     ]
   };
