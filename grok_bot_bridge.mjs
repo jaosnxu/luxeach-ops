@@ -95,12 +95,32 @@ function openBotSnippet() {
     if (ready) break;
     await page.waitForTimeout(1000);
   }
-  await page.evaluate(() => {
-    const btns = Array.from(document.querySelectorAll('button'));
-    const exp = btns.find(b => b.innerText && b.innerText.trim() === '展开');
-    if (exp) exp.click();
-  });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1000);
+  // Ensure 机器人 list is expanded so LUXEACH 外联主管 is visible
+  const hasLux1 = await page.evaluate(() => document.body.innerText.includes('LUXEACH 外联主管'));
+  if (!hasLux1) {
+    await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const exp = btns.find(b => b.innerText && b.innerText.trim() === '展开');
+      if (exp) exp.click();
+    });
+    await page.waitForTimeout(1200);
+  }
+  const hasLux2 = await page.evaluate(() => document.body.innerText.includes('LUXEACH 外联主管'));
+  if (!hasLux2) {
+    await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const botBtn = btns.find(b => b.innerText && b.innerText.trim() === '机器人');
+      if (botBtn) botBtn.click();
+    });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const exp = btns.find(b => b.innerText && b.innerText.trim() === '展开');
+      if (exp) exp.click();
+    });
+    await page.waitForTimeout(1200);
+  }
   const clicked = await page.evaluate(() => {
     const btns = Array.from(document.querySelectorAll('button, a'));
     const target = btns.find(b => b.innerText && b.innerText.includes('LUXEACH 外联主管'));
@@ -110,7 +130,7 @@ function openBotSnippet() {
   if (!clicked) {
     await page.goto(${JSON.stringify(BOT_URL)}, { waitUntil: 'domcontentloaded', timeout: 30000 });
   }
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(4500);
 `;
 }
 
@@ -167,9 +187,10 @@ try {
   ${openBotSnippet()}
   const msg = ${JSON.stringify(messageText)};
   const sent = await page.evaluate((text) => {
-    const input = document.querySelector('textarea, [contenteditable="true"][role="textbox"], div[contenteditable="true"]');
-    if (!input) return { ok: false, reason: 'input_not_found' };
+    const input = document.querySelector('[data-testid="chat-input"] [contenteditable="true"], [contenteditable="true"][role="textbox"], div[contenteditable="true"], textarea');
+    if (!input) return { ok: false, reason: 'input_not_found', url: location.href };
     input.focus();
+    input.click();
     if (input.tagName === 'TEXTAREA') {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
       setter.call(input, text);
@@ -179,13 +200,12 @@ try {
       document.execCommand('insertText', false, text);
       input.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
     }
-    return { ok: true };
+    return { ok: true, url: location.href };
   }, msg);
   if (!sent.ok) {
     console.log('__LUXEACH_BRIDGE_RESULT__' + JSON.stringify(sent));
   } else {
-    await page.waitForTimeout(800);
-    // Press Enter or click send button
+    await page.waitForTimeout(900);
     const clickedSend = await page.evaluate(() => {
       const btn = Array.from(document.querySelectorAll('button')).find(b => {
         const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')).toLowerCase();
@@ -197,8 +217,9 @@ try {
     if (!clickedSend) {
       await page.keyboard.press('Enter');
     }
-    await page.waitForTimeout(3500);
-    console.log('__LUXEACH_BRIDGE_RESULT__' + JSON.stringify({ ok: true, clickedSend, sentAt: new Date().toISOString() }));
+    await page.waitForTimeout(5000);
+    const replyTail = await page.evaluate(() => document.body ? document.body.innerText.slice(-1500) : '');
+    console.log('__LUXEACH_BRIDGE_RESULT__' + JSON.stringify({ ok: true, clickedSend, url: sent.url, sentAt: new Date().toISOString(), replyTail }));
   }
 } finally {
   await task.finish({ keep: [] });
