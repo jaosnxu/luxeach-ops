@@ -103,6 +103,26 @@ class OpsHandler(SimpleHTTPRequestHandler):
             data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
             return self._send_json(200, {"ok": True, "ledger": data, "info": proc.stdout.strip()})
 
+        if parsed.path == "/api/dispatch-task":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length).decode("utf-8")
+            payload = json.loads(body)
+            task_id = str(payload.get("taskId") or "").strip()
+            if not task_id:
+                return self._send_json(400, {"ok": False, "error": "missing_task_id"})
+            dispatch_js = BASE_DIR / "dispatch_worker.mjs"
+            proc = subprocess.run(
+                ["node", str(dispatch_js), "--task-id", task_id],
+                cwd=str(BASE_DIR),
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            if proc.returncode != 0:
+                return self._send_json(500, {"ok": False, "error": proc.stderr.strip()})
+            data = json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
+            return self._send_json(200, {"ok": True, "ledger": data, "dispatch": json.loads(proc.stdout.strip())})
+
         return self._send_json(404, {"ok": False, "error": "unknown_endpoint"})
 
     def log_message(self, fmt, *args):

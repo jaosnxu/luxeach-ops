@@ -335,16 +335,30 @@
           </div>
 
           <div style="font-size:13.5px;color:var(--ink-2);line-height:1.7;">
+            <strong style="color:var(--ink);">执行通道：</strong><span class="pill pill-cyan" style="margin-right:6px;">${esc(t.channel || "Jason 助理 · 桌面微信 / 邮箱")}</span><br/>
             <strong style="color:var(--ink);">具体执行标准：</strong>${esc(t.detail)}
           </div>
 
+          ${t.execution ? `
+            <div style="margin-top:14px;padding:12px 14px;background:var(--green-soft);border:1px solid #C2E8D8;border-radius:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12.5px;">
+                <strong style="color:var(--green);display:inline-flex;align-items:center;gap:6px;"><span class="dot dot-green"></span>${t.execution.state === "running" ? "智能体已唤醒并正在执行中" : (t.execution.state === "done" ? "智能体已完成并回写汇报" : "已入本机执行队列")}</strong>
+                <span class="mono" style="font-size:11px;color:var(--ink-2);">${esc(t.execution.modelTier || "轻快档 (flash)")}${t.execution.workerConvId ? " · 工单 " + esc(t.execution.workerConvId.slice(0, 8)) : ""}</span>
+              </div>
+              <div style="font-size:12px;color:var(--ink-2);line-height:1.6;">
+                ${(t.execution.steps || []).map((st) => `<div>• ${esc(st)}</div>`).join("")}
+              </div>
+            </div>
+          ` : ""}
+
           <div class="detail-action-bar">
             ${isPending ? `
-              <button class="btn btn-green btn-lg" data-act="confirm-task" data-id="${esc(t.id)}">确认开干</button>
+              <button class="btn btn-green btn-lg" data-act="confirm-task" data-id="${esc(t.id)}">确认开干（立即派智能体）</button>
               <button class="btn btn-lg" data-act="defer-task" data-id="${esc(t.id)}">暂缓</button>
               <span class="kbd-hint">快捷键: Y 确认 · ↑↓ 切换下一条</span>
             ` : `
-              <span class="pill ${t.status === "completed" ? "pill-green" : (t.status === "confirmed" ? "pill-cyan" : "pill-gray")}">${t.status === "completed" ? "已完工归档" : (t.status === "confirmed" ? "老板已确认 · 执行中" : "已暂缓")}</span>
+              <span class="pill ${t.status === "completed" ? "pill-green" : (t.status === "confirmed" ? "pill-cyan" : "pill-gray")}">${t.status === "completed" ? "已完工归档" : (t.status === "confirmed" ? "已确认 · 可随时派单" : "已暂缓")}</span>
+              ${t.status === "confirmed" ? `<button class="btn btn-sm btn-cyan" data-act="dispatch-now" data-id="${esc(t.id)}">立即派智能体去干活</button>` : ""}
               ${t.status !== "completed" ? `<button class="btn btn-sm btn-green" data-act="complete-task" data-id="${esc(t.id)}">标为已完工</button>` : ""}
               <button class="btn btn-sm" data-act="reopen-task" data-id="${esc(t.id)}">撤回重审</button>
             `}
@@ -551,7 +565,7 @@
     const team = M.team || [
       { seat: "第 1 席 · 选题与排期官", owner: "阿万 · 策划席", status: "在岗运行中", statusCls: "green", duty: "紧盯北极星，每周自动排妥四平台发帖日历（70% 物理实验与晴空大片 / 20% 日常 / 10% 产品零价签）。", todayOutput: "已排妥本周 7 天冷启动内容日历" },
       { seat: "第 2 席 · 视觉与短视频工厂", owner: "LibTV + 4 固定数字人", status: "4 组待审", statusCls: "amber", duty: "锁死阿凯/林夏/阿丹/0°实验室四位面孔与 V3.0 包装节点，批量生产静图、竖屏实验短片与达人二创切片。", todayOutput: "4 组新视觉已送入「任务中心」等你点 1用/2留/3删", jumpNav: "tasks" },
-      { seat: "第 3 席 · 矩阵分发与公关互动", owner: "荣耀真机 + OpenClaw", status: "3 平台已上线", statusCls: "green", duty: "按时分发 IG / X / 小红书 / TikTok，24 小时盯评论区问尺码客人与 pr@luxeach.com 私信并引流至四店。", todayOutput: "IG 6贴+5精选圆圈、X 与小红书全线装修验真" },
+      { seat: "第 3 席 · 矩阵分发与公关互动", owner: "Jason 助理 · 荣耀真机与邮箱", status: "3 平台已上线", statusCls: "green", duty: "按时分发 IG / X / 小红书 / TikTok，24 小时盯评论区问尺码客人与 pr@luxeach.com 私信并引流至四店（预留 Grok 机器人扩展位）。", todayOutput: "IG 6贴+5精选圆圈、X 与小红书全线装修验真" },
       { seat: "第 4 席 · 自媒体数据优化师", owner: "auto_evolve 自动复盘", status: "自动闭环中", statusCls: "cyan", duty: "每周对比四平台完播率、收藏率与进店点击数，自动淘汰低点击选题、下周加倍复制高转化画面。", todayOutput: "锁定首周 0° Lab 实验短片占 70% 立溢价" }
     ];
 
@@ -1167,6 +1181,38 @@
       const actBtn = ev.target.closest("[data-act]");
       if (!actBtn) return;
       const act = actBtn.dataset.act;
+
+      if (act === "dispatch-now" || (act === "confirm-task" && S.isLocalMac)) {
+        const t = S.ledger.tasksCenter.tasks.find((x) => x.id === actBtn.dataset.id);
+        if (!t) return;
+        actBtn.disabled = true;
+        actBtn.textContent = "正在唤醒智能体接单...";
+        document.body.classList.remove("mob-detail-open");
+        try {
+          if (S.isLocalMac) {
+            const res = await fetch("/api/dispatch-task", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ taskId: t.id })
+            });
+            if (res.ok) {
+              const j = await res.json();
+              if (j.ok && j.ledger) {
+                S.ledger = j.ledger;
+                renderAll();
+                toast(j.dispatch && j.dispatch.wakeRes && j.dispatch.wakeRes.woke
+                  ? "已真实唤醒轻快档执行智能体接单干活，干完自动回写汇报中心！"
+                  : "已确认并写入本机执行队列！");
+                return;
+              }
+            }
+          }
+        } catch (_) {}
+        // Fallback if offline/cloud
+        t.status = "confirmed";
+        await saveDecision(`已确认开干：${t.title}`, `归属：${t.category}（执行：${t.assignee}）`);
+        return;
+      }
 
       if (act === "confirm-task" || act === "defer-task" || act === "complete-task" || act === "reopen-task") {
         const t = S.ledger.tasksCenter.tasks.find((x) => x.id === actBtn.dataset.id);
